@@ -1,0 +1,29 @@
+# Deployment-only copy of the existing production application.
+# Database contents and scanner event IDs remain in the existing Supabase project.
+services:
+  - type: web
+    name: michel-warehouse-free
+    runtime: node
+    plan: free
+    region: frankfurt
+    repo: https://github.com/michel1378/warehouse-pick-counter
+    branch: migration/free-node-hosting
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start -- --hostname 0.0.0.0 --port $PORT
+    healthCheckPath: /admin/login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: SCANNER_AGENT_API_TOKEN
+        sync: false
+      - key: WAREHOUSE_TIMEZONE
+        value: Europe/Moscow
