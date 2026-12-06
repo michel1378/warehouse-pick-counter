@@ -494,82 +494,72 @@ function resultFor(product: DetailedSizeProduct, def: DetailedSizeDefinition | u
   return { ...base, size, basis, message, checks: [...new Set(checks)], requiresCheck: manual || checks.length > 0 };
 }
 
-const ownerSheet: Record<string,string[]> = {"asym-shirt":["112223344","112223345","112233345","112223345","122333455","222334445","233334445"],"wooden-buttons-longsleeve":["000011223","000012234","000011234","000011234","000112234","001122234","222233344"],"alpaca-striped-no-buttons":["111122334","111122334","111222334","111222334","122223334","222233334","233334445"],"alpaca-striped-buttons:dark-gray":["111122333","111122333","111122333","111222333","122233345","122333344","223333445"],"alpaca-striped-buttons:light":["111223445","111223344","112223344","112223334","122233445","223333445","333334445"],"muzhik-longsleeve":["111112223","111112223","111112233","111112223","111122234","112222223","222222334"],"old-textured-longsleeve":["111122234","111122334","111122234","111122234","112222445","222223445","333334455"],"best-distress-shirt":["112233445","112233345","112223345","112233345","122233445","223334445","333344455"],"samurai-shirt":["444556677","444556677","445566677","445566677","556667777","666677777","677777777"],"old-textured-collar-shirt":["112234455","112234455","112233455","122233445","233334445","233334445","334444455"],"flowers-shirt":["112223345","112223345","112233345","112233344","122233445","223334445","223334455"],"black-cold-tshirt":["111112234","111122234","111122234","111122234","122222334","112222334","222333345"],"black-cold-gray-longsleeve":["000112235","000112345","000011234","000011123","001122334","111222334","222333345"],"margiela-striped-pants":["112234555","112234455","112234455","112234455","223334455","223334455","333444455"],"huge-pants":["223455555","333445555","333455555","333455555","334455555","334555555","444555555"],"dense-new-stripe-pants":["112234455","112234455","112234455","112233455","223334455","223334455","223344555"]};
-const ownerTags = ["S","M","L","XL","2XL","3XL","4XL","5XL"];
-// Nearest supplied row/column; ties use lower coordinate. Never smooth a supplied cell.
-const sheetIndex = (v:number, start:number, end:number) => Math.max(0,Math.min(end, Math.ceil((v-start)/5-0.5)));
+// Seven height rows (160–190 cm), with nine weight columns (50–90 kg) per row.
+const ownerSheet: Record<string, string[]> = {
+  "asym-shirt": ["112223344", "112223345", "112233345", "112223345", "122333455", "222334445", "233334445"],
+  "wooden-buttons-longsleeve": ["000011223", "000012234", "000011234", "000011234", "000112234", "001122234", "222233344"],
+  "alpaca-striped-no-buttons": ["111122334", "111122334", "111222334", "111222334", "122223334", "222233334", "233334445"],
+  "alpaca-striped-buttons:dark-gray": ["111122333", "111122333", "111122333", "111222333", "122233345", "122333344", "223333445"],
+  "alpaca-striped-buttons:light": ["111223445", "111223344", "112223344", "112223334", "122233445", "223333445", "333334445"],
+  "muzhik-longsleeve": ["111112223", "111112223", "111112233", "111112223", "111122234", "112222223", "222222334"],
+  "old-textured-longsleeve": ["111122234", "111122334", "111122234", "111122234", "112222445", "222223345", "333334455"],
+  "best-distress-shirt": ["112233445", "112233345", "112223345", "112233345", "122233445", "223334445", "333344455"],
+  "samurai-shirt": ["444556677", "444556677", "445566677", "445566677", "556667777", "666677777", "677777777"],
+  "old-textured-collar-shirt": ["112234455", "112234455", "112233455", "122233445", "233334445", "233334445", "334444455"],
+  "flowers-shirt": ["112223345", "112223345", "112233345", "112233344", "122233445", "223334445", "223334455"],
+  "black-cold-tshirt": ["111112234", "111122234", "111122234", "111122234", "122222334", "112222334", "222333345"],
+  "black-cold-gray-longsleeve": ["000112235", "000112345", "000011234", "000011123", "001122334", "111222334", "222333345"],
+  "margiela-striped-pants": ["112234555", "112234455", "112234455", "112234455", "223334455", "223334455", "333444455"],
+  "huge-pants": ["223455555", "333445555", "333455555", "333455555", "334455555", "334555555", "444555555"],
+  "dense-new-stripe-pants": ["112234455", "112234455", "112234455", "112233455", "223334455", "223334455", "223344555"],
+};
+const ownerTags = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+
+// For an exact midpoint use the lower coordinate, as in the original picker.
+const sheetIndex = (value: number, start: number, last: number) =>
+  Math.max(0, Math.min(last, Math.ceil((value - start) / 5 - 0.5)));
+
+function recommendFromSheet(product: DetailedSizeProduct, def: DetailedSizeDefinition, variant: ResolvedVariant, input: DetailedSizeInput, table: string[]): VariantSizeResult {
+  const h = sheetIndex(input.height, 160, 6);
+  const w = sheetIndex(input.weight, 50, 8);
+  const regular = ownerTags[Number(table[h][w])];
+  const sizes = def.sizes.filter(tag => !def.unavailableSizes.includes(tag));
+  const index = sizes.indexOf(regular);
+  const step = { closer: -1, regular: 0, relaxed: 1 }[input.fit];
+  const size = sizes[index + step] ?? regular;
+  const row = def.rows.find(r => r.tag === size);
+  const checks = compareMeasures(def, row, input.reference ?? {});
+  if (input.height < 160 || input.height > 190 || input.weight < 50 || input.weight > 90)
+    checks.push("Параметры за пределами таблицы. Сверьте замеры выбранного размера перед отправкой.");
+  if (step && size === regular)
+    checks.push(step < 0 ? "Это самая маленькая бирка модели. Уточните, подойдёт ли такая посадка." : "Это самая большая бирка модели. Уточните, хватит ли свободы.");
+  if (row?.unreliableMeasures?.includes("chest") && (input.reference?.chest !== undefined || input.fit === "relaxed"))
+    checks.push("Ширина груди для этой бирки требует проверки. Перемерьте экземпляр.");
+  if (def.checkWaistBeforeShipping)
+    checks.push("Перед отправкой перемерьте полупояс этой пары.");
+  if (!(variant.stockSizes ?? product.sizes).includes(size))
+    checks.push(`Проверьте наличие ${size} для этого цвета.`);
+  const message = `По таблице магазина при ${160 + 5 * h} см / ${50 + 5 * w} кг для посадки «В размер» подходит ${regular}.`;
+  return { colorId: variant.id, colorName: variant.name, size, basis: step ? "estimate" : "owner", message, checks, requiresCheck: checks.length > 0 };
+}
 
 export function recommendAllColors(product: DetailedSizeProduct, input: DetailedSizeInput): VariantSizeResult[] {
-  const definition = definitions.get(product.id);
+  const def = definitions.get(product.id);
   const invalid = invalidInput(input);
-  return variantsFor(product, definition).map(variant => invalid ? {
-    colorId: variant.id, colorName: variant.name, size: null, basis: "clarification", message: invalid, checks: [], requiresCheck: true,
-  } : (() => {
-    if (definition && variant.supported && input.fit === "regular" && input.lengthPreference === "standard") {
-      const key = definition.key === "alpaca-striped-buttons" ? definition.key + (variant.id === "dark-gray" ? ":dark-gray" : ":light") : definition.key;
+  return variantsFor(product, def).map(variant => {
+    if (invalid) return {
+      colorId: variant.id, colorName: variant.name, size: null, basis: "clarification",
+      message: invalid, checks: [], requiresCheck: true,
+    };
+    if (def && variant.supported && input.lengthPreference === "standard") {
+      const key = def.key === "alpaca-striped-buttons"
+        ? def.key + (variant.id === "dark-gray" ? ":dark-gray" : ":light")
+        : def.key;
       const table = ownerSheet[key];
-      if (table) {
-        const h=sheetIndex(input.height,160,6), w=sheetIndex(input.weight,50,8);
-        const size = ownerTags[Number(table[h][w])];
-        const exact = input.height === 160+5*h && input.weight === 50+5*w;
-        const checks = (variant.stockSizes ?? product.sizes).includes(size) ? [] : ["Проверьте наличие выбранного размера."];
-        return {colorId:variant.id,colorName:variant.name,size,basis:"owner" as const,
-          message: (exact ? "По таблице магазина: " : "По ближайшей ячейке таблицы: ") + (160+5*h) + " см / " + (50+5*w) + " кг.",checks,requiresCheck:checks.length>0};
-      }
+      if (table) return recommendFromSheet(product, def, variant, input, table);
     }
-    const result = resultFor(product, definition, variant, input, true);
-    const floors: Record<string, string> = { "wooden-buttons-longsleeve": "L", "black-cold-gray-longsleeve": "XL", "black-cold-tshirt": "L", "old-textured-collar-shirt": "2XL" };
-    if (!definition || !variant.supported || input.fit === "closer" || input.lengthPreference !== "standard" ||
-        hasMeasures(input.reference ?? {}) || !result.size || result.basis === "fitting" || result.basis === "owner") return result;
-    const labels = definition.sizes.filter(x => !definition.unavailableSizes.includes(x));
-    const idx = labels.indexOf(result.size);
-    if (idx < 0) return result;
-    // Use the reviewed 165 cm profile as a width reference. Length gains are
-    // deliberately modest; do not gain several sizes solely to get a longer hem.
-    const entries = reviewed165[definition.key];
-    const slot = 0; // Length floor from the narrowest reviewed fit; the existing prediction handles width.
-    const baseTag = entries?.[slot]?.split("/")[0];
-    const baseline = definition.rows.find(r => r.tag === baseTag);
-    const current = definition.rows.find(r => r.tag === result.size);
-    const volume = definition.kind === "pants" ? "halfWaist" : "chest";
-    let floor = result.size;
-    if (input.height > 175 && baseline && current && reliable(baseline,"length") && reliable(current,"length") && reliable(current,volume)) {
-      // Calibrate the length target to accepted garment lengths, not a common
-      // growth rate: these two cuts gain substantial width at the next label.
-      const accepted = input.fit === "regular" ? definition.rows.find(r => r.tag ===
-        (definition.key === "muzhik-longsleeve" ? "L" : definition.key === "alpaca-striped-no-buttons" ? "XL" : "")) : undefined;
-      const slope = accepted && reliable(accepted,"length") ?
-        Math.max(0, midpoint(accepted.measures.length!) - midpoint(baseline.measures.length!)) / (187-165) :
-        definition.kind === "top" ? 0.18 : 0.13;
-      const desired = midpoint(baseline.measures.length!) + Math.min(definition.kind === "top" ? 6 : 5,(input.height-165)*slope);
-      const next = definition.rows.find(r=>r.tag===labels[idx+1]);
-      if (next && (definition.kind !== "top" || ((!reliable(current,"shoulders") || !reliable(next,"shoulders") || midpoint(next.measures.shoulders!) - midpoint(current.measures.shoulders!) <= 3) && (!reliable(current,"sleeve") || !reliable(next,"sleeve") || midpoint(next.measures.sleeve!) >= midpoint(current.measures.sleeve!)))) && reliable(next,"length") && reliable(next,volume) &&
-          desired > midpoint(current.measures.length!)+0.8 &&
-          Math.abs(midpoint(next.measures.length!)-desired)<Math.abs(midpoint(current.measures.length!)-desired) &&
-          midpoint(next.measures[volume]!)-midpoint(current.measures[volume]!) <= (definition.kind==="pants"?1:3))
-        floor = next.tag;
-    }
-    // The tall try-on sets the minimum length. For the tee this is L even
-    // on a lean build; there is no reason to add the width of XL just for height.
-    const tall = floors[definition.key];
-    if (input.height>=189 && tall && (input.weight>=79 || definition.key==="black-cold-tshirt")) {
-      floor = labels[Math.max(idx,labels.indexOf(tall))];
-    }
-    // For taller builds the L collar shirt is short (68 cm body, 60 cm sleeve).
-    if (definition.key === "old-textured-collar-shirt" && input.height >= 185) {
-      const minimum = ((input.height >= 186 && input.weight >= 65) || (input.height >= 189 && input.weight >= 59)) ? "2XL" : "XL";
-      if (labels.indexOf(floor) < labels.indexOf(minimum)) floor = minimum;
-    }
-    if (input.height >= 189 && input.weight >= 59) {
-      const minimum = definition.key === "black-cold-gray-longsleeve" ? "L" :
-        definition.key === "margiela-striped-pants" ? "XL" : null;
-      if (minimum && labels.indexOf(floor) < labels.indexOf(minimum)) floor = minimum;
-    }
-    if (floor === result.size) return result;
-    const checks = [definition.kind === "pants" ? "Сверьте полупояс и длину выбранной пары." : "Сверьте ширину и длину выбранной вещи."];
-    if (!(variant.stockSizes ?? product.sizes).includes(floor)) checks.push("Проверьте наличие выбранного размера.");
-    return { ...result, size: floor, basis: "estimate" as const, message: "Размер с учётом длины при высоком росте.", checks, requiresCheck: true };
-  })());
+    return resultFor(product, def, variant, input, true);
+  });
 }
 
 // Used by the regression report to distinguish a tested owner anchor from a new estimate.
