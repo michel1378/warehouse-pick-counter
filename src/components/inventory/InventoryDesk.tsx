@@ -11,7 +11,7 @@ import { VoiceDraft } from "./VoiceDraft";
 
 const titles = {receive:"Приёмка",pick:"Сборка",return:"Возврат по QR",return_list:"Возврат списком"} as const;
 type Mode = keyof typeof titles;
-type History = {id:string; kind:Mode; actor_name:string; time:string; result:MoveResult};
+type History = {id:string; kind:Mode | "adjust"; actor_name:string; time:string; result:MoveResult};
 type Pending = Movement;
 function LineFields({line,products,update,returns}:{line:DraftLine;products:StockProduct[];update:(p:Partial<DraftLine>)=>void;returns:boolean}) {
   const product=products.find(p=>p.id===line.product);
@@ -23,14 +23,14 @@ function LineFields({line,products,update,returns}:{line:DraftLine;products:Stoc
         const chosen=products.find(p=>p.id===e.target.value);
         const shades=chosen?.stock_details.colors ?? [];
         update({product:e.target.value,color:shades.length===1 ? shades[0].name : shades.length ? "" : line.color,
-          size:chosen?.sizes.includes(line.size) ? line.size : "",codes:[]});
+          size:chosen?.stock_by_color ? "1" : chosen?.sizes.includes(line.size) ? line.size : "",codes:[]});
       }}><option value="">Выберите позицию</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>Цвет{colors.length ? <select required value={line.color} onChange={e=>update({color:e.target.value})}><option value="">Выберите цвет</option>
         {colors.map(c=><option key={c.name}>{c.name}</option>)}</select> :
         <input required maxLength={80} value={line.color} placeholder="Например, серый" onChange={e=>update({color:e.target.value})}/>}</label>
-      <label>Размер{sizes.length ? <select required value={line.size} onChange={e=>update({size:e.target.value})}><option value="">Выберите</option>
+      {!product?.stock_by_color && <label>Размер{sizes.length ? <select required value={line.size} onChange={e=>update({size:e.target.value})}><option value="">Выберите</option>
         {sizes.map(s=><option key={s}>{s}</option>)}</select> :
-        <input required value={line.size} maxLength={16} onChange={e=>update({size:e.target.value.toUpperCase()})}/>}</label>
+        <input required value={line.size} maxLength={16} onChange={e=>update({size:e.target.value.toUpperCase()})}/>}</label>}
       <label>Штук<input required type="number" min={1} max={1000} value={line.quantity || ""} onChange={e=>update({quantity:Number(e.target.value)})}/></label>
     </div>
     {returns && <label>Сохранившиеся QR ({line.codes.length} из {line.quantity})<textarea aria-label="Сохранившиеся QR" rows={2}
@@ -137,9 +137,9 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       <div aria-live="polite" role="status" className={isError?"stock-error":"stock-notice"}>{notice}
         {last && last.labels>0 && <Link href={"/inventory/labels/"+last.id}>Открыть этикетки ({last.labels})</Link>}</div>
     </section>
-    <StockBalanceBoard initial={buildBalanceSheet(products,totals)}/>
+    <StockBalanceBoard editable={admin} initial={buildBalanceSheet(products,totals)}/>
     <section className="card stock-card"><div className="stock-heading"><h2>Этикетки партий</h2><Link href="/inventory/labels/sample">Напечатать пробную</Link></div>
       {batches.length ? batches.map(h=><p key={h.id}>{h.time} · {h.actor_name} · <Link href={"/inventory/labels/"+h.id}>Этикетки ({h.result.labels})</Link></p>) : <p>Пока нет партий с этикетками.</p>}</section>
-    <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {titles[h.kind]} · {h.result.moved} шт. · {h.actor_name}</p>)}</details>
+    <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {h.kind==="adjust" ? `Пересчёт · ${h.result.details} · ${h.result.before ?? "н/д"} → ${h.result.after}` : `${titles[h.kind]} · ${h.result.moved}`} шт. · {h.actor_name}</p>)}</details>
   </>;
 }

@@ -3,13 +3,16 @@ import type { StockProduct, StockTotal } from "./inventory";
 
 export type BalanceCell = number | "yes" | "no" | "unknown" | null;
 export type BalanceRow = {
+  productId: string;
+  variantColor: string;
   key: string;
   model: string;
   color: string;
   cells: BalanceCell[];
   counted: number | null;
 };
-export type BalanceSheet = { sizes: string[]; rows: BalanceRow[] };
+export type ScarfRow = {productId:string;model:string;cells:BalanceCell[];counted:number|null};
+export type BalanceSheet = { sizes: string[]; rows: BalanceRow[]; scarves:{colors:string[];rows:ScarfRow[]} };
 
 const sizeOrder = ["XXS","XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL","7XL"];
 const collate = new Intl.Collator("ru", {numeric:true, sensitivity:"base"});
@@ -17,17 +20,38 @@ function compareSizes(a:string,b:string) {
   const x = sizeOrder.indexOf(a), y = sizeOrder.indexOf(b);
   return (x < 0 ? sizeOrder.length : x) - (y < 0 ? sizeOrder.length : y) || collate.compare(a,b);
 }
-const colorKey = (name:string) => name.trim().toLocaleLowerCase("ru");
+export const colorKey = (name:string) => name.trim().toLocaleLowerCase("ru").replaceAll("ё","е");
 
 export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):BalanceSheet {
-  const sizes = new Set<string>();
+  const sizes = new Set(["S","M","L","XL","2XL","3XL","4XL","5XL"]);
   const byProduct = new Map<string,StockTotal[]>();
   for (const t of totals) {
     const list = byProduct.get(t.product_id) ?? [];
     list.push(t);
     byProduct.set(t.product_id,list);
   }
-  const variants = products.flatMap(product => {
+  const palette = new Map<string,string>();
+  const scarfModels = products.filter(p=>p.stock_by_color).map(p=>{
+    const values = new Map<string,BalanceCell>();
+    for (const c of p.stock_details.colors) {
+      const key=colorKey(c.name); palette.set(key,c.name);
+      values.set(key,c.sizes == null ? "unknown" : c.sizes.length ? "yes" : "no");
+    }
+    let counted:number|null=null;
+    for (const t of byProduct.get(p.id) ?? []) {
+      const key=colorKey(t.color);
+      if (!palette.has(key)) palette.set(key,t.color);
+      const old=values.get(key), number=Number(t.available);
+      values.set(key,(typeof old==="number" ? old : 0)+number);
+      counted=(counted ?? 0)+number;
+    }
+    return {productId:p.id,model:p.name,values,counted};
+  });
+  const scarfColors=[...palette.values()].sort(collate.compare);
+  const scarves={colors:scarfColors,rows:scarfModels.sort((a,b)=>collate.compare(a.model,b.model)).map(({values,...row})=>({
+    ...row,cells:scarfColors.map(name=>values.get(colorKey(name)) ?? "unknown")
+  }))};
+  const variants = products.filter(p=>!p.stock_by_color).flatMap(product => {
     const modelSizes = product.sizes.map(normalizeSize);
     const colors = new Map<string,{name:string;listed:Set<string> | null;counts:Map<string,number>}>();
     for (const c of product.stock_details.colors) {
@@ -44,12 +68,12 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
     return Array.from(colors, ([color, variant]) => {
       const applicable = new Set([...modelSizes, ...(variant.listed ?? []), ...variant.counts.keys()]);
       for (const size of applicable) sizes.add(size);
-      return {key:JSON.stringify([product.id,color]), model:product.name, applicable, ...variant};
+      return {productId:product.id,variantColor:color ? variant.name : "",key:JSON.stringify([product.id,color]), model:product.name, applicable, ...variant};
     });
   });
   const columns = [...sizes].sort(compareSizes);
   const rows = variants.sort((a,b)=>collate.compare(a.model,b.model) || collate.compare(a.name,b.name)).map(variant=>({
-    key:variant.key, model:variant.model, color:variant.name,
+    key:variant.key, productId:variant.productId,variantColor:variant.variantColor,model:variant.model, color:variant.name,
     counted:variant.counts.size ? [...variant.counts.values()].reduce((a,b)=>a+b,0) : null,
     cells:columns.map((size):BalanceCell=>{
       const count = variant.counts.get(size);
@@ -60,5 +84,5 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
       return variant.listed.has(size) ? "yes" : "no";
     })
   }));
-  return {sizes:columns, rows};
+  return {sizes:columns, rows, scarves};
 }

@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { BalanceEditor, type EditCell } from "./BalanceEditor";
+import type { MoveResult } from "@/lib/inventory";
 import type { BalanceCell, BalanceSheet } from "@/lib/stock-balance";
 import styles from "./StockBalanceBoard.module.css";
 
@@ -11,7 +14,9 @@ function cellText(cell:BalanceCell) {
   return cell === "unknown" ? "н/д" : "·";
 }
 
-export function StockBalanceBoard({initial}:{initial:BalanceSheet|null}) {
+export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet|null;editable?:boolean}) {
+  const [editing,setEditing]=useState<EditCell|null>(null);
+  const [saved,setSaved]=useState<MoveResult|null>(null);
   const [sheet,setSheet] = useState(initial);
   const [error,setError] = useState(initial ? "" : "Не удалось загрузить таблицу.");
   const [search,setSearch] = useState("");
@@ -58,20 +63,49 @@ export function StockBalanceBoard({initial}:{initial:BalanceSheet|null}) {
   },[]);
   const words=search.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
   const visible=sheet?.rows.filter(row=>words.every(w=>(row.model+" "+row.color).toLocaleLowerCase("ru").includes(w))) ?? [];
+  const scarfRows=sheet?.scarves.rows.filter(row=>words.every(w=>row.model.toLocaleLowerCase("ru").includes(w) ||
+    sheet.scarves.colors.some((c,i)=>row.cells[i]!=="unknown" && c.toLocaleLowerCase("ru").includes(w)))) ?? [];
+  function open(cell:EditCell) {setSaved(null);setEditing(cell);}
+  function renderCell(c:BalanceCell,target:EditCell,model:string) {
+    const classes=typeof c==="number" ? c>0 ? styles.positive : styles.zero : c==="yes" ? styles.yes : styles.muted;
+    return <td key={target.scarf ? target.color : target.size} className={classes}>{editable ?
+      <button type="button" className={styles.cell} onClick={()=>open(target)}
+        aria-label={`Изменить остаток: ${model}, ${target.color || "выбрать цвет"}${target.scarf ? "" : ", "+target.size}`}>{cellText(c)}</button> : cellText(c)}</td>;
+  }
+  function added(scarf:boolean) {
+    const first=scarf ? sheet?.scarves.rows[0] : sheet?.rows[0];
+    if (first) open({scarf,productId:first.productId,color:"",size:scarf?"1":sheet!.sizes[0],expected:null,add:true});
+  }
+  function confirmed(r:MoveResult) {
+    setEditing(null);setSaved(r);refresh.current();
+    try {localStorage.setItem("warehouse:stock-changed",r.id);} catch { /* Other devices poll. */ }
+  }
   return <section className={styles.board} aria-label="Таблица наличия">
-    <div className={styles.toolbar}><h2>Остатки по размерам</h2>
+    <div className={styles.toolbar}><h2>Одежда по размерам</h2>
       <label><span className="visually-hidden">Поиск по модели или цвету</span>
       <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Найти модель или цвет"/></label></div>
     {error && <div role="alert" className={styles.warning}>{error} <button type="button" className="secondary" onClick={()=>refresh.current()}>Обновить</button></div>}
     {sheet && <>
-      <p className={styles.legend}>Число в ячейке показывает остаток по QR в штуках. «Есть» и «Нет» взяты из карточки товара. «н/д» означает, что данных пока нет. Точка обозначает размер вне ряда модели.</p>
-      <div className={styles.scroller} tabIndex={0} role="region" aria-label="Остатки на складе по моделям и цветам"><table>
-        <caption className="visually-hidden">Таблица наличия по моделям, цветам и размерам</caption>
-        <thead><tr><th scope="col">Модель</th><th scope="col">Цвет</th>{sheet.sizes.map(s=><th key={s} scope="col">{s}</th>)}<th scope="col">Всего по QR</th></tr></thead>
+      <p className={styles.legend}>Остатки указаны в штуках. «Есть» и «Нет» взяты из карточки, «н/д» означает отсутствие данных, точка обозначает размер вне ряда модели.{editable && " Нажмите на ячейку, чтобы ввести количество."}</p>
+      {saved && <p role="status" className={styles.saved}>Сохранено · {saved.details} · {saved.after} шт. {saved.labels>0 && <Link href={"/inventory/labels/"+saved.id}>Напечатать новые QR ({saved.labels})</Link>}</p>}
+      {editable && <button className="secondary" type="button" disabled={!sheet.rows.length} onClick={()=>added(false)}>Добавить цвет одежды</button>}
+      <div className={styles.scroller} tabIndex={0} role="region" aria-label="Одежда по размерам"><table>
+        <caption className="visually-hidden">Остатки одежды</caption>
+        <thead><tr><th scope="col">Модель</th><th scope="col">Цвет</th>{sheet.sizes.map(s=><th key={s} scope="col">{s}</th>)}<th scope="col">Всего, шт.</th></tr></thead>
         <tbody>{visible.map(row=><tr key={row.key}><th scope="row">{row.model}</th><td>{row.color}</td>
-          {row.cells.map((c,i)=><td key={sheet.sizes[i]} className={typeof c==="number" ? c>0 ? styles.positive : styles.zero : c==="yes" ? styles.yes : styles.muted}>{cellText(c)}</td>)}
+          {row.cells.map((c,i)=>renderCell(c,{scarf:false,productId:row.productId,color:row.variantColor,size:sheet.sizes[i],expected:typeof c==="number" ? c : null},row.model))}
           <td className={styles.total}>{row.counted ?? "н/д"}</td></tr>)}</tbody></table></div>
-      {!visible.length && <p>{search ? "По запросу ничего не найдено." : "В каталоге пока нет активных моделей."}</p>}
+      {!visible.length && <p>{search ? "Одежда по запросу не найдена." : "В каталоге пока нет одежды."}</p>}
+      <div className={styles.scarfHeading}><h2>Шарфы по цветам</h2>{editable &&
+        <button type="button" className="secondary" disabled={!sheet.scarves.rows.length} onClick={()=>added(true)}>Добавить цвет шарфа</button>}</div>
+      <div className={styles.scroller} tabIndex={0} role="region" aria-label="Шарфы по цветам"><table>
+        <caption className="visually-hidden">Остатки шарфов</caption><thead><tr><th scope="col">Модель</th>
+          {sheet.scarves.colors.map(c=><th key={c} scope="col">{c}</th>)}<th scope="col">Всего, шт.</th></tr></thead>
+        <tbody>{scarfRows.map(row=><tr key={row.productId}><th scope="row">{row.model}</th>
+          {row.cells.map((c,i)=>renderCell(c,{scarf:true,productId:row.productId,color:sheet.scarves.colors[i],size:"1",expected:typeof c==="number" ? c : null},row.model))}
+          <td className={styles.total}>{row.counted ?? "н/д"}</td></tr>)}</tbody></table></div>
+      {!scarfRows.length && <p>{search ? "Шарфы по запросу не найдены." : "В каталоге пока нет шарфов."}</p>}
+      {editable && editing && <BalanceEditor cell={editing} sheet={sheet} onClose={()=>setEditing(null)} onSaved={confirmed} onConflict={()=>refresh.current()}/>}
     </>}
   </section>;
 }

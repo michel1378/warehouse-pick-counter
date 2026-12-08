@@ -31,7 +31,7 @@ export function interpret(text:string, products:StockProduct[]):DraftLine[] {
     const shade = Object.entries(colors).find(([stem])=>tokens.some(t=>t.startsWith(stem)))?.[1] ?? "";
     const listed = product?.stock_details.colors ?? [];
     return { ...blankLine(), heard:chunk, product:product?.id ?? "", quantity:count ? Number(count[1]) : 0,
-      size: size.replace("XXXL","3XL").replace("XXL","2XL"),
+      size: product?.stock_by_color ? "1" : size.replace("XXXL","3XL").replace("XXL","2XL"),
       color: listed.find(c=>fold(c.name)===fold(shade))?.name ?? (listed.length===1 ? listed[0].name : listed.length ? "" : shade) };
   });
 }

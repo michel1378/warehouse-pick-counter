@@ -6,7 +6,7 @@ import { readStock } from "@/lib/read-stock";
 export async function AvailabilityOverview({admin=false}:{admin?:boolean}) {
   const {products,totals} = await readStock();
   return <>
-    <StockBalanceBoard initial={products && totals ? buildBalanceSheet(products,totals) : null}/>
+    <StockBalanceBoard editable={admin} initial={products && totals ? buildBalanceSheet(products,totals) : null}/>
     <details className="availability-catalog-drawer"><summary>Карточки товаров{admin ? " и редактирование" : " и фотографии"}</summary>
       <AvailabilityCatalog admin={admin}/></details>
   </>;
