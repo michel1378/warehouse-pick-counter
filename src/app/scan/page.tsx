@@ -19,5 +19,5 @@ export default async function ScanPage() {
     db.from("settings").select("price_per_order").eq("id", 1).single(),
   ]);
   const price = Number(settings?.price_per_order ?? 23); const total = count ?? 0;
-  return <main className="scan-page"><header className="scan-header"><div><p className="eyebrow">Сотрудник</p><h1>{employee.name}</h1></div><div className="employee-links"><Link href="/availability">Наличие</Link><Link href="/sizes">Размеры</Link><form action={logout}><button className="secondary">Выйти</button></form></div></header><Scanner initialCount={total} initialAmount={total * price} price={price} /></main>;
+  return <main className="scan-page"><header className="scan-header"><div><p className="eyebrow">Сотрудник</p><h1>{employee.name}</h1></div><div className="employee-links"><Link href="/inventory">Складской учёт</Link><Link href="/availability">Наличие</Link><Link href="/sizes">Размеры</Link><form action={logout}><button className="secondary">Выйти</button></form></div></header><Scanner initialCount={total} initialAmount={total * price} price={price} /></main>;
 }

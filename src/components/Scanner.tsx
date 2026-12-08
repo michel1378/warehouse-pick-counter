@@ -48,6 +48,8 @@ export function Scanner({ initialCount, initialAmount, price }: { initialCount: 
         if (result.success) {
           setCount((v) => v + 1); setAmount((v) => v + price);
           show({ kind: "success", text: "Засчитано +1" });
+        } else if (result.reason === "stock_label") {
+          show({ kind: "error", text: "Для QR вещи откройте «Складской учёт»." });
         } else if (result.reason === "duplicate") {
           show({ kind: "duplicate", text: "Дубль — не засчитан" });
         } else {

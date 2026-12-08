@@ -11,7 +11,7 @@ export type AppSession = {
 export type ScanResult =
   | { success: true; scannedAt: string }
   | { success: false; reason: "duplicate"; scannedAt: string; employeeName: string }
-  | { success: false; reason: "manual" };
+  | { success: false; reason: "manual" | "stock_label" };
 
 export type Employee = {
   id: string;

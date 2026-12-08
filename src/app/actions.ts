@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { clearSession, createSession, getSession } from "@/lib/session";
 import { createAdminClient, logSupabaseError } from "@/lib/supabase";
+import { unitPattern } from "@/lib/inventory";
 import type { ScanResult } from "@/types";
 import { isScannerInput } from "@/lib/scanner-policy";
 
@@ -60,6 +61,7 @@ export async function registerBarcode(barcode: string, durationMs: number, wasPa
   if (!session || session.role !== "employee" || (session.permissions && !session.permissions.includes("picking"))) throw new Error("UNAUTHORIZED");
   const clean = barcode.trim();
   if (!clean || clean.length > 512) throw new Error("INVALID_BARCODE");
+  if (unitPattern.test(clean)) return { success: false, reason: "stock_label" };
   const safeDurationMs = Math.max(0, Math.min(Math.round(durationMs), 600_000));
   const scannerInput = isScannerInput(clean, { durationMs: safeDurationMs, wasPaste });
   const db = createAdminClient();
