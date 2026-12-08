@@ -12,7 +12,7 @@ export type BalanceRow = {
   counted: number | null;
 };
 export type ScarfRow = {productId:string;model:string;cells:BalanceCell[];counted:number|null};
-export type BalanceSheet = { sizes: string[]; rows: BalanceRow[]; scarves:{colors:string[];rows:ScarfRow[]} };
+export type BalanceSheet = { unidentified:Record<string,number>; sizes: string[]; rows: BalanceRow[]; scarves:{colors:string[];rows:ScarfRow[]} };
 
 const sizeOrder = ["XXS","XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL","7XL"];
 const collate = new Intl.Collator("ru", {numeric:true, sensitivity:"base"});
@@ -21,6 +21,8 @@ function compareSizes(a:string,b:string) {
   return (x < 0 ? sizeOrder.length : x) - (y < 0 ? sizeOrder.length : y) || collate.compare(a,b);
 }
 export const colorKey = (name:string) => name.trim().toLocaleLowerCase("ru").replaceAll("ё","е");
+
+export const variantKey = (product:string,color:string,size:string) => JSON.stringify([product,colorKey(color),normalizeSize(size)]);
 
 export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):BalanceSheet {
   const sizes = new Set(["S","M","L","XL","2XL","3XL","4XL","5XL"]);
@@ -84,5 +86,10 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
       return variant.listed.has(size) ? "yes" : "no";
     })
   }));
-  return {sizes:columns, rows, scarves};
+  const unidentified:Record<string,number>={};
+  const active=new Set(products.map(p=>p.id));
+  for (const t of totals) {
+    if (t.unidentified && active.has(t.product_id)) unidentified[variantKey(t.product_id,t.color,t.size)]=Number(t.unidentified);
+  }
+  return {sizes:columns, rows, scarves, unidentified};
 }

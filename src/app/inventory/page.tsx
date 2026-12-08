@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase";
 import { readStock } from "@/lib/read-stock";
 import { canUseInventory } from "@/lib/inventory";
 import { formatWarehouseDateTime, warehouseToday, utcRange } from "@/lib/dates";
+import { listLabelBatches } from "@/lib/label-batches";
 import { InventoryDesk } from "@/components/inventory/InventoryDesk";
 import "./stock.css";
 
@@ -22,13 +23,13 @@ export default async function InventoryPage() {
   if (session.role !== "admin") pickedToday = pickedToday.eq("actor",session.sub);
   const [{products,totals},history,picks,batches] = await Promise.all([
     readStock(db),
-    recent, pickedToday, db.from("unit_operations").select("id,kind,actor_name,created_at,result").gt("result->labels",0).order("created_at",{ascending:false}).limit(25)
+    recent, pickedToday, listLabelBatches("",1,5)
   ]);
   return <main className="stock-page"><header><div><Link href={back} className="stock-back">← Рабочая панель</Link>
     <h1>Складской учёт</h1></div><nav className="employee-links"><Link href="/availability">Таблица наличия</Link><span className="stock-user">{session.name}</span></nav></header>
-    {!products || !totals || history.error || picks.error || batches.error ? <p role="alert">Не удалось загрузить остатки. Обновите страницу.</p> :
+    {!products || !totals || history.error || picks.error ? <p role="alert">Не удалось загрузить остатки. Обновите страницу.</p> :
     <InventoryDesk products={products} totals={totals} today={picks.count ?? 0} admin={session.role === "admin"} actor={session.sub}
-      batches={(batches.data ?? []).map(row=>({...row, time:formatWarehouseDateTime(row.created_at)}))}
+      batches={batches.rows} batchError={Boolean(batches.error)}
       history={(history.data ?? []).map(row=>({...row, time:formatWarehouseDateTime(row.created_at)}))}/>}
   </main>;
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BalanceEditor, type EditCell } from "./BalanceEditor";
 import type { MoveResult } from "@/lib/inventory";
 import type { BalanceCell, BalanceSheet } from "@/lib/stock-balance";
@@ -15,6 +16,7 @@ function cellText(cell:BalanceCell) {
 }
 
 export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet|null;editable?:boolean}) {
+  const router=useRouter();
   const [editing,setEditing]=useState<EditCell|null>(null);
   const [saved,setSaved]=useState<MoveResult|null>(null);
   const [sheet,setSheet] = useState(initial);
@@ -77,7 +79,7 @@ export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet
     if (first) open({scarf,productId:first.productId,color:"",size:scarf?"1":sheet!.sizes[0],expected:null,add:true});
   }
   function confirmed(r:MoveResult) {
-    setEditing(null);setSaved(r);refresh.current();
+    setEditing(null);setSaved(r);refresh.current();router.refresh();
     try {localStorage.setItem("warehouse:stock-changed",r.id);} catch { /* Other devices poll. */ }
   }
   return <section className={styles.board} aria-label="Таблица наличия">
@@ -87,7 +89,7 @@ export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet
     {error && <div role="alert" className={styles.warning}>{error} <button type="button" className="secondary" onClick={()=>refresh.current()}>Обновить</button></div>}
     {sheet && <>
       <p className={styles.legend}>Остатки указаны в штуках. «Есть» и «Нет» взяты из карточки, «н/д» означает отсутствие данных, точка обозначает размер вне ряда модели.{editable && " Нажмите на ячейку, чтобы ввести количество."}</p>
-      {saved && <p role="status" className={styles.saved}>Сохранено · {saved.details} · {saved.after} шт. {saved.labels>0 && <Link href={"/inventory/labels/"+saved.id}>Напечатать новые QR ({saved.labels})</Link>}</p>}
+      {saved && <p role="status" className={styles.saved}>Сохранено · {saved.details} · {saved.before ?? "н/д"} → {saved.after} шт. {Boolean(saved.voided) && `Погашено QR: ${saved.voided}. `}{Boolean(saved.unidentified) && `Без номера: ${saved.unidentified}. `}{saved.labels>0 && <Link href={"/inventory/labels/"+saved.id}>Напечатать новые QR ({saved.labels})</Link>}</p>}
       {editable && <button className="secondary" type="button" disabled={!sheet.rows.length} onClick={()=>added(false)}>Добавить цвет одежды</button>}
       <div className={styles.scroller} tabIndex={0} role="region" aria-label="Одежда по размерам"><table>
         <caption className="visually-hidden">Остатки одежды</caption>

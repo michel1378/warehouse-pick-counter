@@ -55,7 +55,62 @@ async function main(){
     assert.equal(await stock(scarf,"Графит","1"),5);
     await move("return_list",{lines:[line(scarf,"Графит","1",1,[code(2)])]});
     assert.equal(await stock(scarf,"Графит","1"),6);
-    console.log("PASS legacy scarf codes, manual corrections, uncounted to zero, shortage without invalidating labels, idempotency, stale update, QR pick/return, new clothing variant and role grants.");
+    await db.exec("reset role");
+    await migration("stock_batches_and_recounts");
+    await db.exec("set role service_role");
+    const archive=async id=>(await db.query("select * from stock_label_batches where id=$1",[id])).rows[0];
+    const old=(await db.query("select * from stock_label_batches where batch_number=1")).rows[0];
+    assert.equal(old.issued,4);
+    assert.equal(old.batch_manifest.reduce((n,l)=>n+l.quantity,0),4);
+    assert(old.batch_manifest.every(l=>l.size===null));
+    const recount=async(expected,qty,codes=[],id=randomUUID())=>(await db.query(
+      "select recount_stock_units($1,$2,'test',$3,'Белый','M',$4,$5,null,$6) r",
+      [id,actor,shirt,expected,qty,codes])).rows[0].r;
+    const named={batchName:"Первая поставка",lines:[line(shirt,"Белый","M",120),line(scarf,"графит","1",2)]};
+    const batch=randomUUID();
+    await move("receive",named,batch);await move("receive",named,batch);
+    const issued=await archive(batch);
+    assert.equal(issued.note,named.batchName);
+    assert.deepEqual(issued.batch_manifest,[{model:"Рубашка",color:"белый",size:"M",quantity:120},
+      {model:"Шарф",color:"графит",size:null,quantity:2}]);
+    const qr=i=>code(Number(issued.batch_number)+i);
+    const noCodes=await recount(120,110);
+    assert.equal(noCodes.unidentified,10);assert.equal(noCodes.labels,0);
+    assert.equal((await archive(batch)).voided,0);
+    assert.equal(await stock(shirt,"белый","M"),110);
+    await move("pick",{code:qr(8)});
+    await assert.rejects(recount(110,110,[qr(0)]),/Остаток изменился/);
+    await assert.rejects(recount(109,108,[qr(0),qr(8)]),/Проверьте наклейки/);
+    await assert.rejects(recount(109,109,[qr(0),qr(120)]),/Проверьте наклейки/);
+    await assert.rejects(recount(109,109,[qr(0),qr(0)]),/дважды/);
+    assert.equal(await stock(shirt,"белый","M"),109);
+    assert.equal((await archive(batch)).voided,0);
+    await move("return",{code:qr(8)});
+    const identify=randomUUID();
+    const identified=await recount(110,110,[qr(0),qr(1)],identify);
+    assert.equal(identified.unidentified,8);assert.equal(identified.voided,2);
+    assert.deepEqual(await recount(110,110,[qr(1),qr(0)],identify),identified);
+    await assert.rejects(recount(110,110,[qr(0)],identify),/другого списка/);
+    assert.equal(await stock(shirt,"белый","M"),110);
+    const visible=(await db.query("select id from stock_units where batch_id=$1 and voided_by is null order by id",[batch])).rows;
+    assert.equal(visible.length,120);assert.equal(code(visible[0].id),qr(2));
+    assert.equal((await archive(batch)).voided,2);
+    for(const kind of ["pick","return"]) await assert.rejects(move(kind,{code:qr(1)}),/погашен/);
+    await assert.rejects(move("return_list",{lines:[line(shirt,"белый","M",1,[qr(0)])]}),/погашен/);
+    for(let i=2;i<112;i++) await move("pick",{code:qr(i)});
+    assert.equal(await stock(shirt,"белый","M"),0);
+    await assert.rejects(move("pick",{code:qr(112)}),/нулю/);
+    assert.equal((await recount(0,8)).labels,0);
+    const extra=await recount(8,10);
+    assert.equal(extra.labels,2);assert.equal((await archive(extra.id)).issued,2);
+    const final=await recount(10,0,[qr(112),qr(113)]);
+    assert.equal(final.voided,2);assert.equal(final.unidentified,8);
+    await assert.rejects(recount(0,0,[qr(112)]),/Проверьте наклейки/);
+    await rename("Графит","Серый",8);
+    assert.deepEqual((await archive(batch)).batch_manifest,issued.batch_manifest);
+    const perms2=(await db.query("select has_table_privilege('anon','stock_label_batches','select') as exposed,has_function_privilege('authenticated','recount_stock_units(uuid,uuid,text,uuid,text,text,integer,integer,text,text[])','execute') as authed")).rows[0];
+    assert.deepEqual(perms2,{exposed:false,authed:false});
+    console.log("PASS batch backfill, names, mixed manifests, stable historical colors, anonymous 120 to 110, exact QR retirement, retry, rollback, protected picking, returns and grants.");
   } finally {await db.close();}
 }
 main().catch(e=>{console.error(e.message,e.detail || "");process.exitCode=1;});

@@ -7,6 +7,8 @@ import { unitCode, unitPattern, type Movement, type MoveResult, type StockProduc
 import { blankLine, type DraftLine } from "./dictation";
 import { StockBalanceBoard } from "./StockBalanceBoard";
 import { buildBalanceSheet } from "@/lib/stock-balance";
+import type { LabelBatch } from "@/lib/label-batches";
+import { BatchList } from "./BatchList";
 import { VoiceDraft } from "./VoiceDraft";
 
 const titles = {receive:"Приёмка",pick:"Сборка",return:"Возврат по QR",return_list:"Возврат списком"} as const;
@@ -38,10 +40,11 @@ function LineFields({line,products,update,returns}:{line:DraftLine;products:Stoc
       defaultValue={line.codes.join("\n")} onChange={e=>update({codes:e.target.value.trim().split(/\s+/).filter(Boolean)})}/></label>}
   </div>;
 }
-export function InventoryDesk({products,totals,today,admin,actor,history,batches}:{products:StockProduct[];totals:StockTotal[];
-  today:number;admin:boolean;actor:string;history:History[];batches:History[]}) {
+export function InventoryDesk({products,totals,today,admin,actor,history,batches,batchError}:{products:StockProduct[];totals:StockTotal[];
+  today:number;admin:boolean;actor:string;history:History[];batches:LabelBatch[];batchError:boolean}) {
   const router=useRouter();
   const [mode,setMode]=useState<Mode>("pick");
+  const [batchName,setBatchName]=useState("");
   const [lines,setLines]=useState<DraftLine[]>([blankLine()]);
   const [missingOK,setMissingOK]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -63,7 +66,7 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   const missing=lines.reduce((n,l)=>n+Math.max(0,l.quantity-l.codes.length),0);
   function changeMode(kind:Mode) {
     if (kind===mode) return;
-    setMode(kind);setLines([blankLine()]);setMissingOK(false);setNotice("");setLast(null);setFormKey(k=>k+1);
+    setMode(kind);setLines([blankLine()]);setBatchName("");setMissingOK(false);setNotice("");setLast(null);setFormKey(k=>k+1);
     requestAnimationFrame(()=>scanner.current?.focus());
   }
   async function send(request:Pending) {
@@ -81,7 +84,7 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       setNotice(request.kind==="pick" ? "Собрано · "+r.details : request.kind==="return" ?
         "На полке · "+r.details : "Принято на склад: "+r.moved+" шт.");
       if (request.kind==="receive" || request.kind==="return_list") {
-        setLines([blankLine()]);setMissingOK(false);setFormKey(k=>k+1);
+        setLines([blankLine()]);setBatchName("");setMissingOK(false);setFormKey(k=>k+1);
       }
       window.dispatchEvent(new Event("warehouse:stock-changed"));
       try { localStorage.setItem("warehouse:stock-changed",r.id); } catch { /* Polling also refreshes other tabs. */ }
@@ -107,7 +110,12 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
     if (entries.some(l=>l.codes.length>l.quantity) || codes.some(c=>!unitPattern.test(c)) || new Set(codes).size!==codes.length) {
       setError(true);setNotice("Проверьте считывания: QR должны быть уникальными и соответствовать количеству.");return;
     }
-    void send({id:crypto.randomUUID(),kind:mode,data:{lines:entries}});
+    if (mode==="receive") {
+      const name=batchName.trim();
+      void send({id:crypto.randomUUID(),kind:mode,data:{lines:entries,...(name ? {batchName:name} : {})}});
+    } else {
+      void send({id:crypto.randomUUID(),kind:mode,data:{lines:entries}});
+    }
   }
   const remaining=totals.reduce((sum,t)=>sum+Number(t.available),0);
   return <>
@@ -122,6 +130,8 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
           <input key={mode} ref={scanner} autoFocus autoComplete="off" placeholder="00-…" spellCheck={false}/></label>
           <button className="primary" disabled={busy}>{mode==="pick" ? "Собрать" : "Вернуть на полку"}</button></div></form> :
         <form key={formKey} onSubmit={submitList}><fieldset disabled={busy} className="stock-form">
+          {mode==="receive" && <label>Название партии (по желанию)<input maxLength={120} value={batchName}
+            placeholder="Например, Альпаки · поставка 9 декабря" onChange={e=>setBatchName(e.target.value)}/></label>}
           {mode==="return_list" && <VoiceDraft products={products} onAdd={rows=>{
             setLines(prev=>prev.length===1 && !prev[0].product && !prev[0].heard && !prev[0].color && !prev[0].size && !prev[0].codes.length ? rows : [...prev,...rows]);
             setMissingOK(false);
@@ -137,9 +147,11 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       <div aria-live="polite" role="status" className={isError?"stock-error":"stock-notice"}>{notice}
         {last && last.labels>0 && <Link href={"/inventory/labels/"+last.id}>Открыть этикетки ({last.labels})</Link>}</div>
     </section>
+    <section className="card stock-card"><div className="stock-heading"><h2>Последние партии</h2><Link href="/inventory/batches">Все партии и поиск →</Link></div>
+      {batchError ? <p role="alert">Не удалось загрузить список партий. Обновите страницу.</p> :
+        batches.length ? <BatchList batches={batches}/> : <p>Пока нет партий с этикетками.</p>}
+      <Link href="/inventory/labels/sample">Напечатать пробную этикетку</Link></section>
     <StockBalanceBoard editable={admin} initial={buildBalanceSheet(products,totals)}/>
-    <section className="card stock-card"><div className="stock-heading"><h2>Этикетки партий</h2><Link href="/inventory/labels/sample">Напечатать пробную</Link></div>
-      {batches.length ? batches.map(h=><p key={h.id}>{h.time} · {h.actor_name} · <Link href={"/inventory/labels/"+h.id}>Этикетки ({h.result.labels})</Link></p>) : <p>Пока нет партий с этикетками.</p>}</section>
-    <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {h.kind==="adjust" ? `Пересчёт · ${h.result.details} · ${h.result.before ?? "н/д"} → ${h.result.after}` : `${titles[h.kind]} · ${h.result.moved}`} шт. · {h.actor_name}</p>)}</details>
+    <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {h.kind==="adjust" ? `Пересчёт · ${h.result.details} · ${h.result.before ?? "н/д"} → ${h.result.after}` : `${titles[h.kind]} · ${h.result.moved}`} шт.{h.result.voided ? ` · погашено QR: ${h.result.voided}` : ""} · {h.actor_name}</p>)}</details>
   </>;
 }

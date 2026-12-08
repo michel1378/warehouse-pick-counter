@@ -5,8 +5,9 @@ import { LoginForm } from "@/components/LoginForm";
 import { getSession } from "@/lib/session";
 
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ next?:string }> }) {
-  const forAvailability = (await searchParams).next === "availability";
+  const requested = (await searchParams).next;
+  const next = requested==="availability" || requested==="batches" ? requested : undefined;
   const session = await getSession();
-  if (session?.role === "admin") redirect(forAvailability ? "/admin/availability" : "/admin");
-  return <main className="center-page"><div className="login-wrap"><p className="eyebrow">Управление</p><h1>Вход администратора</h1><LoginForm forAvailability={forAvailability} action={loginAdmin} label="Войти в панель" /><Link href={forAvailability ? "/?next=availability" : "/"} className="muted-link">← Вход сотрудника</Link></div></main>;
+  if (session?.role === "admin") redirect(next==="availability" ? "/admin/availability" : next==="batches" ? "/inventory/batches" : "/admin");
+  return <main className="center-page"><div className="login-wrap"><p className="eyebrow">Управление</p><h1>Вход администратора</h1><LoginForm next={next} action={loginAdmin} label="Войти в панель" /><Link href={next ? "/?next="+next : "/"} className="muted-link">← Вход сотрудника</Link></div></main>;
 }

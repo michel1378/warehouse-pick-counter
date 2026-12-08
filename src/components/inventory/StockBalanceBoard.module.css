@@ -24,3 +24,6 @@
 .dialog { color:var(--text); border:1px solid var(--line); border-radius:14px; padding:20px; width:min(440px,95vw); max-height:90dvh; }
 .dialog::backdrop { background:#18241f68; }
 .editor fieldset { display:grid; border:0; padding:0; margin:0; gap:13px; }.editor legend { font-size:1.35rem; font-weight:750; margin-bottom:14px; }.editor>button { margin-top:10px; }
+
+.preview{padding:10px 12px;border-radius:8px;background:var(--bg)}
+.preview p{margin:6px 0 0}.editor .check{display:flex;align-items:center;gap:8px}.check input{width:auto}.editor textarea{width:100%;resize:vertical}

@@ -1,0 +1,17 @@
+import Link from "next/link";
+import type { LabelBatch, BatchLine } from "@/lib/label-batches";
+
+const kinds = {receive:"Приёмка",adjust:"Пересчёт",return_list:"Возврат без этикеток"};
+export const variantName=(line:BatchLine)=>[line.model,line.color,line.size].filter(Boolean).join(" · ");
+export function BatchList({batches}:{batches:LabelBatch[]}) {
+  return <ul className="batch-list">{batches.map(b=>{
+    const [first,...rest]=b.batch_manifest;
+    const available=b.issued-b.voided;
+    return <li key={b.id}><div>
+      <small>Партия П-{b.batch_number} · {kinds[b.kind]}</small>
+      <h3>{b.note || (rest.length ? "Смешанная партия" : first ? variantName(first) : "Партия")}</h3>
+      {b.note || rest.length>0 ? <ul>{b.batch_manifest.map((line,i)=><li key={i}>{variantName(line)} · {line.quantity} шт.</li>)}</ul> : null}
+      <p>{b.issued} этикеток при выпуске{b.voided>0 && ` · погашено ${b.voided}`} · {b.time} · {b.actor_name}</p>
+    </div>{available>0 ? <Link className="batch-print" href={"/inventory/labels/"+b.id}>К печати ({available})</Link> : <span>Все QR погашены</span>}</li>;
+  })}</ul>;
+}

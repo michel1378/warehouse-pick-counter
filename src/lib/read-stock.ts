@@ -18,7 +18,7 @@ export async function readStock(db = createAdminClient()) {
   const [products,totals] = await Promise.all([
     allPages<StockProduct>(offset=>db.from("availability_products").select("id,name,sizes,stock_details,stock_by_color").eq("active",true)
       .order("name").order("id").range(offset,offset+499)),
-    allPages<StockTotal>(offset=>db.from("stock_unit_totals").select("product_id,name,color,size,available,picked")
+    allPages<StockTotal>(offset=>db.from("stock_unit_totals").select("product_id,name,color,size,available,picked,unidentified")
       .order("name").order("product_id").order("color").order("size").range(offset,offset+499))
   ]);
   return {products,totals};
