@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { AvailabilityCatalog } from "@/components/AvailabilityCatalog";
+import Link from "next/link";
+import { AvailabilityOverview } from "@/components/inventory/AvailabilityOverview";
 export default async function AdminAvailabilityPage() {
   const session = await getSession();
-  if (session?.role !== "admin") redirect("/admin/login");
-  return <><p className="eyebrow">Каталог склада</p><h1>Наличие</h1><p>Добавляйте позиции, описание и доступные размеры по цветам.</p><AvailabilityCatalog admin /></>;
+  if (session?.role !== "admin") redirect("/admin/login?next=availability");
+  return <><div className="sizes-header"><h1>Наличие</h1><nav className="employee-links"><Link href="/inventory">Приёмка и сборка</Link></nav></div><AvailabilityOverview admin /></>;
 }

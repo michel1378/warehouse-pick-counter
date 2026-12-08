@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { moveUnits } from "@/app/inventory/actions";
 import { unitCode, unitPattern, type Movement, type MoveResult, type StockProduct, type StockTotal } from "@/lib/inventory";
 import { blankLine, type DraftLine } from "./dictation";
+import { StockBalanceBoard } from "./StockBalanceBoard";
+import { buildBalanceSheet } from "@/lib/stock-balance";
 import { VoiceDraft } from "./VoiceDraft";
 
 const titles = {receive:"Приёмка",pick:"Сборка",return:"Возврат по QR",return_list:"Возврат списком"} as const;
@@ -47,7 +49,6 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   const [notice,setNotice]=useState("");
   const [isError,setError]=useState(false);
   const [last,setLast]=useState<MoveResult|null>(null);
-  const [filter,setFilter]=useState("");
   const [formKey,setFormKey]=useState(0);
   const scanner=useRef<HTMLInputElement>(null);
   const locked=useRef(false);
@@ -82,6 +83,8 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       if (request.kind==="receive" || request.kind==="return_list") {
         setLines([blankLine()]);setMissingOK(false);setFormKey(k=>k+1);
       }
+      window.dispatchEvent(new Event("warehouse:stock-changed"));
+      try { localStorage.setItem("warehouse:stock-changed",r.id); } catch { /* Polling also refreshes other tabs. */ }
       router.refresh();
     } catch {hold();}
     finally {locked.current=false;setBusy(false);requestAnimationFrame(()=>scanner.current?.focus());}
@@ -107,7 +110,6 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
     void send({id:crypto.randomUUID(),kind:mode,data:{lines:entries}});
   }
   const remaining=totals.reduce((sum,t)=>sum+Number(t.available),0);
-  const visible=totals.filter(t=>[t.name,t.color,t.size].join(" ").toLowerCase().includes(filter.toLowerCase()));
   return <>
     <div className="stock-metrics"><div><span>На полке</span><strong>{remaining.toLocaleString("ru-RU")} <small>шт.</small></strong></div>
       <div><span>{admin ? "Собрано сегодня" : "Я собрал сегодня"}</span><strong>{today} <small>шт.</small></strong></div></div>
@@ -135,11 +137,7 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       <div aria-live="polite" role="status" className={isError?"stock-error":"stock-notice"}>{notice}
         {last && last.labels>0 && <Link href={"/inventory/labels/"+last.id}>Открыть этикетки ({last.labels})</Link>}</div>
     </section>
-    <section className="card stock-card"><div className="stock-heading"><h2>Остатки по размерам</h2>
-      <label><span className="visually-hidden">Поиск по остаткам</span><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Модель, цвет или размер"/></label></div>
-      {visible.length ? <div className="stock-table"><table><thead><tr><th>Модель</th><th>Цвет</th><th>Размер</th><th>На полке</th></tr></thead>
-      <tbody>{visible.map(t=><tr key={JSON.stringify([t.product_id,t.color,t.size])}><td>{t.name}</td><td>{t.color}</td><td>{t.size}</td><td><strong>{t.available}</strong></td></tr>)}</tbody></table></div> :
-      <p>{filter ? "По запросу ничего не найдено." : "После первой приёмки здесь появятся остатки."}</p>}</section>
+    <StockBalanceBoard initial={buildBalanceSheet(products,totals)}/>
     <section className="card stock-card"><div className="stock-heading"><h2>Этикетки партий</h2><Link href="/inventory/labels/sample">Напечатать пробную</Link></div>
       {batches.length ? batches.map(h=><p key={h.id}>{h.time} · {h.actor_name} · <Link href={"/inventory/labels/"+h.id}>Этикетки ({h.result.labels})</Link></p>) : <p>Пока нет партий с этикетками.</p>}</section>
     <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {titles[h.kind]} · {h.result.moved} шт. · {h.actor_name}</p>)}</details>

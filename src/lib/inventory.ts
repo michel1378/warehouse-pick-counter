@@ -26,5 +26,5 @@ export const movement = z.discriminatedUnion("kind", [
 export type StockLine = z.infer<typeof line>;
 export type Movement = z.infer<typeof movement>;
 export type MoveResult = {id:string; moved:number; labels:number; details:string | null};
-export type StockProduct = { id:string; name:string; sizes:string[]; stock_details:{colors:{name:string}[]} };
+export type StockProduct = { id:string; name:string; sizes:string[]; stock_details:{colors:{name:string; sizes?:string[] | null}[]} };
 export type StockTotal = {product_id:string; name:string; color:string; size:string; available:number; picked:number};

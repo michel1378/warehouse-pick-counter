@@ -27,6 +27,7 @@ export async function loginEmployee(_: FormState, formData: FormData): Promise<F
     if (await bcrypt.compare(parsed.data, employee.pin_hash)) {
       const permissions = employee.permissions ?? (employee.role === "online" ? [] : ["picking"]);
       await createSession({ sub: employee.id, name: employee.name, role: "employee", employeeRole: employee.role, permissions });
+      if (formData.get("next") === "availability") redirect("/availability");
       redirect(permissions.includes("picking") ? "/scan" : "/sizes");
     }
   }
@@ -45,6 +46,7 @@ export async function loginAdmin(_: FormState, formData: FormData): Promise<Form
   for (const admin of data ?? []) {
     if (await bcrypt.compare(parsed.data, admin.pin_hash)) {
       await createSession({ sub: admin.id, name: admin.name, role: "admin" });
+      if (formData.get("next") === "availability") redirect("/admin/availability");
       redirect("/admin");
     }
   }
