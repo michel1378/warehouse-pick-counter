@@ -1,0 +1,13 @@
+import { normalizeSize } from "./sizes";
+
+const clothingSizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+
+export function labelSizeNumber(size: string): number | null {
+  const index = clothingSizes.indexOf(normalizeSize(size));
+  return index < 0 ? null : index + 1;
+}
+
+// Older catalog names can end with an availability note intended for staff.
+export function labelProductName(name: string): string {
+  return name.replace(/\s+(?:[-–—]\s*)?(?:остал(?:ись|ось|ся|ась)\s+от\s+.+|(?:[2-5]?XL|X{2,5}L|[SML])\s+нет(?:[\s,.!].*)?)$/iu, "").trim();
+}
