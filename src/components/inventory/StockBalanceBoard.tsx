@@ -1,4 +1,5 @@
 "use client";
+import "@/app/warehouse-type.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

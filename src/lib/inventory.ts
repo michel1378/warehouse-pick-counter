@@ -18,7 +18,7 @@ const scan = z.object({code}).strict();
 const list = z.object({lines: z.array(line).min(1).max(50)}).strict();
 const id = z.string().uuid();
 export const movement = z.discriminatedUnion("kind", [
-  z.object({id, kind:z.literal("pick"), data:scan}),
+  z.object({id, kind:z.literal("pick"), data:scan.extend({orderId:id.optional()})}),
   z.object({id, kind:z.literal("return"), data:scan}),
   z.object({id, kind:z.literal("receive"), data:list.extend({batchName:z.string().trim().min(1).max(120).optional()})}),
   z.object({id, kind:z.literal("return_list"), data:list})

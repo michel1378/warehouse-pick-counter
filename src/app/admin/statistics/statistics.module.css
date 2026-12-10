@@ -1,0 +1,27 @@
+.page{max-width:1180px;margin:auto;color:#302931;font-variant-numeric:tabular-nums}
+.heading,.range,.presets,.dates,.dates form,.panelHead,.find{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.heading,.panelHead{justify-content:space-between}
+.heading{padding:clamp(20px,3vw,34px);background:#342a31;color:#fff9f1;border-radius:14px}
+.heading h1,.panel h2,.metrics strong{font-family:WarehouseManrope,Arial,sans-serif;letter-spacing:-.04em}
+.heading h1{font-size:clamp(2rem,4vw,3.3rem);margin:0;line-height:1.08}
+.heading p{margin:8px 0 0;color:#e5d7dc}.heading a{color:white;font-weight:700}
+.controls{margin:17px 0;padding:16px;background:#fffdf9;border:1px solid #dcd5cd;border-radius:12px}
+.presets{gap:4px}.presets a,.dates button,.range button{font:inherit;color:#473b42;font-weight:650;border:1px solid #d7cdc7;background:white;border-radius:7px;padding:8px 12px;text-decoration:none}
+.presets a[aria-current=page]{background:#73374c;color:white;border-color:#73374c}
+.dates{margin-top:12px;align-items:end;gap:22px}.dates form{align-items:end;gap:7px}.dates label{color:#5d5156;font-size:.8rem}
+.dates input,.find input,.find select{font:inherit;border:1px solid #cfc5bf;border-radius:6px;padding:7px 8px;min-width:0}
+.range{color:#65585e;margin:16px 0}.range strong{color:#342c31}.range button{margin-left:auto;font-size:.82rem}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.metrics>div{background:#fffcf6;border:1px solid #ddd6cf;border-radius:10px;padding:16px 20px;display:grid;gap:8px}
+.metrics>div:first-child{background:#f0e2e7;border-color:#d7bcc6}.metrics strong{font-size:clamp(1.7rem,3vw,2.6rem);line-height:1.15}.metrics span,.note,.panelHead p{color:#61565b}
+.note,.notice{font-size:.9rem;line-height:1.5}.notice{padding:10px;background:#fff0d9}
+.panel{margin:18px 0;border:1px solid #dcd5cd;border-radius:12px;background:#fffdfa;overflow:hidden}
+.panelHead{padding:18px}.panel h2{margin:0;font-size:1.45rem}.panelHead p{font-size:.85rem;margin:.35rem 0 0}
+.find input{width:min(215px,100%)}.find select{width:auto}.cols,.group summary,.plain{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(72px,16%));gap:6px;align-items:center;padding:11px 18px;font-size:.92rem;text-align:right}
+.cols{border-top:1px solid #e4dcd7;background:#f2eee7;font-weight:700;color:#5a5055}
+.cols span:first-child,.group summary span,.plain span{text-align:left}.group summary,.plain{border-top:1px solid #e5dfd9}.group summary{cursor:pointer;list-style:none}.group summary::-webkit-details-marker{display:none}
+.group summary small,.plain small{display:block;color:#685d61;margin-top:3px}.group summary b::before{content:"▸";display:inline-block;width:16px;color:#793b51}.group[open] summary b::before{content:"▾"}.group summary span{padding-left:16px}.group summary b::before{margin-left:-16px}.plain span{padding-left:16px}
+.group[open] summary,.group summary:hover{background:#f7f0f2}.sizes,.days{width:100%;border-collapse:collapse}.scroll{overflow-x:auto}.panel table :is(th,td){text-align:right;padding:8px 18px;font-size:.89rem;white-space:nowrap;letter-spacing:normal;text-transform:none}.panel table :is(th,td):first-child{text-align:left}.sizes{background:#faf7f2}.sizes th:first-child{width:67%}.panel table thead th{color:#60545a;background:#f2eee7}.days a{color:#73374c}.bar{display:inline-block;width:clamp(20px,5vw,65px);margin-right:9px;vertical-align:middle}.bar i{display:block;height:4px;border-radius:3px}.empty{padding:6px 18px 18px;color:#665a60}
+@media(max-width:650px){.metrics{gap:4px}.metrics>div{padding:10px 8px}.metrics span{font-size:.77rem}.dates,.dates form,.find{gap:5px}.dates{gap:10px}.dates form{max-width:100%}.dates label{min-width:0;flex:1}.dates input{width:100%}.presets{gap:3px}.presets a{font-size:.82rem;padding:7px}.cols,.group summary,.plain{padding:10px;grid-template-columns:minmax(0,1fr) 64px 68px}.panelHead{padding:13px}.panel table :is(th,td){padding:7px;font-size:.8rem}.bar{display:none}.range{gap:6px;font-size:.8rem}.find input{width:min(160px,100%)}}
+
+.find .showAll{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.find .showAll input{width:auto;accent-color:#73374c}

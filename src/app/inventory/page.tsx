@@ -26,7 +26,7 @@ export default async function InventoryPage() {
     recent, pickedToday, listLabelBatches("",1,5)
   ]);
   return <main className="stock-page"><header><div><Link href={back} className="stock-back">← Рабочая панель</Link>
-    <h1>Складской учёт</h1></div><nav className="employee-links"><Link href="/availability">Таблица наличия</Link><span className="stock-user">{session.name}</span></nav></header>
+    <h1>Складской учёт</h1></div><nav className="employee-links">{session.role==="admin" && <Link href="/admin/statistics">Статистика товаров</Link>}<Link href="/availability">Таблица наличия</Link><span className="stock-user">{session.name}</span></nav></header>
     {!products || !totals || history.error || picks.error ? <p role="alert">Не удалось загрузить остатки. Обновите страницу.</p> :
     <InventoryDesk products={products} totals={totals} today={picks.count ?? 0} admin={session.role === "admin"} actor={session.sub}
       batches={batches.rows} batchError={Boolean(batches.error)}

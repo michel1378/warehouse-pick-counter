@@ -53,16 +53,30 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   const [isError,setError]=useState(false);
   const [last,setLast]=useState<MoveResult|null>(null);
   const [formKey,setFormKey]=useState(0);
+  const [group,setGroup]=useState<{id:string; scans:string[]} | null>(null);
+  const [restored,setRestored]=useState(false);
   const scanner=useRef<HTMLInputElement>(null);
   const locked=useRef(false);
   const storageKey="warehouse-stock-pending:"+actor;
+  const groupKey="warehouse-stock-order:"+actor;
+  function saveGroup(next:typeof group) {
+    if (next) sessionStorage.setItem(groupKey,JSON.stringify(next));
+    else sessionStorage.removeItem(groupKey);
+    setGroup(next);
+  }
   useEffect(()=>{
     try {
+      const saved=sessionStorage.getItem(groupKey);
+      if (saved) {
+        const order=JSON.parse(saved);
+        if (typeof order.id==="string" && Array.isArray(order.scans)) setGroup(order);
+      }
       const serialized=sessionStorage.getItem(storageKey);
       if (serialized) {const pending=JSON.parse(serialized) as Pending;setRetry(pending);setMode(pending.kind);
         setNotice("Остался запрос без подтверждения. Повторите его, чтобы узнать результат.");}
     } catch {setNotice("Хранилище вкладки недоступно.");}
-  },[storageKey]);
+    setRestored(true);
+  },[storageKey,groupKey]);
   const missing=lines.reduce((n,l)=>n+Math.max(0,l.quantity-l.codes.length),0);
   function changeMode(kind:Mode) {
     if (kind===mode) return;
@@ -77,6 +91,9 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
       sessionStorage.setItem(storageKey,JSON.stringify(request));
       const answer=await moveUnits(request);
       if ("error" in answer && answer.retry) {hold();return;}
+      if (!("error" in answer) && request.kind==="pick" && group && request.data.orderId===group.id && !group.scans.includes(request.id)) {
+        saveGroup({...group,scans:[...group.scans,request.id]});
+      }
       sessionStorage.removeItem(storageKey);setRetry(null);
       if ("error" in answer) {setNotice(answer.error);setError(true);return;}
       const r=answer.result;
@@ -95,12 +112,13 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   function submitScan(e:React.FormEvent) {
     e.preventDefault();
     const code=scanner.current?.value.trim() ?? "";
-    if (!code || retry || (mode!=="pick" && mode!=="return")) return;
+    if (!code || !restored || retry || (mode!=="pick" && mode!=="return")) return;
     if (locked.current) {setNotice("Предыдущий скан сохраняется. Этот код остался в поле, нажмите Enter ещё раз.");return;}
     if (scanner.current) scanner.current.value="";
     if (code===unitCode(0)) {setError(false);setNotice("Пробная этикетка считана. Остатки прежние.");setLast(null);return;}
     if (!unitPattern.test(code)) {setError(true);setNotice("Нужен складской QR с префиксом 00-.");return;}
-    void send({id:crypto.randomUUID(),kind:mode,data:{code}});
+    const id=crypto.randomUUID();
+    void send(mode==="pick" ? {id,kind:mode,data:{code,orderId:group?.id ?? id}} : {id,kind:mode,data:{code}});
   }
   function submitList(e:React.FormEvent) {
     e.preventDefault();
@@ -122,8 +140,18 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
     <div className="stock-metrics"><div><span>На полке</span><strong>{remaining.toLocaleString("ru-RU")} <small>шт.</small></strong></div>
       <div><span>{admin ? "Собрано сегодня" : "Я собрал сегодня"}</span><strong>{today} <small>шт.</small></strong></div></div>
     <section className="card stock-card"><nav aria-label="Операции" className="stock-tabs">
-      {(Object.keys(titles) as Mode[]).map(k=><button type="button" disabled={busy || !!retry} aria-pressed={mode===k}
+      {(Object.keys(titles) as Mode[]).map(k=><button type="button" disabled={busy || !!retry || (!!group && k!=="pick")} aria-pressed={mode===k}
         key={k} onClick={()=>changeMode(k)}>{titles[k]}</button>)}</nav>
+      {mode==="pick" && <div className="stock-order-mode">
+        <div><strong>{group ? "Сборка одного заказа" : "Одна вещь в заказе"}</strong>
+          <small>{group ? "В заказе учтено: "+group.scans.length+" шт. Сканируйте следующую вещь или завершите заказ." : "Один QR вещи добавляет один заказ."}</small></div>
+        <button type="button" className="secondary" disabled={!restored || busy || !!retry} onClick={()=>{
+          try {
+            saveGroup(group ? null : {id:crypto.randomUUID(),scans:[]});
+            setNotice(group?.scans.length ? "Заказ завершён. Можно сканировать следующую посылку." : "");
+            setError(false);scanner.current?.focus();
+          } catch {setError(true);setNotice("Не удалось сохранить режим сборки в этой вкладке.");}
+        }}>{group ? "Завершить заказ" : "Несколько вещей в заказе"}</button></div>}
       {retry ? <button className="primary" disabled={busy} onClick={()=>void send(retry)}>Повторить запрос</button> :
         (mode==="pick" || mode==="return") ? <form onSubmit={submitScan}><div className="stock-fields scan-fields">
           <label>{mode==="pick" ? "QR вещи для сборки" : "QR вещи, готовой вернуться на полку"}

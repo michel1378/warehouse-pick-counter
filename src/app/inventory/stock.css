@@ -7,3 +7,5 @@
 @media(max-width:600px){.batch-list>li{flex-wrap:wrap;gap:4px}.batch-list>li>div{width:100%}}
 
 .scarf-label-color{font-size:10pt;line-height:1.1;overflow-wrap:anywhere}
+
+.stock-order-mode{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:8px}.stock-order-mode small{display:block;color:var(--muted);margin-top:3px}

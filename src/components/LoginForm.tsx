@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import type { FormState } from "@/app/actions";
 
-export function LoginForm({ action, label, next }: { next?: "availability"|"batches"; action: (state: FormState, data: FormData) => Promise<FormState>; label: string }) {
+export function LoginForm({ action, label, next }: { next?: "availability"|"batches"|"statistics"; action: (state: FormState, data: FormData) => Promise<FormState>; label: string }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
     <form action={formAction} className="card login-form">

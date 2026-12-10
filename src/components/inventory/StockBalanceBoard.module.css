@@ -24,3 +24,5 @@
 
 .preview{padding:10px 12px;border-radius:8px;background:var(--bg)}
 .preview p{margin:6px 0 0}.editor .check{display:flex;align-items:center;gap:8px}.check input{width:auto}.editor textarea{width:100%;resize:vertical}
+
+.board :is(h2,h3,legend){font-family:WarehouseManrope,Arial,sans-serif}
