@@ -1,3 +1,4 @@
+import { clothingSizes } from "./stock-label";
 import { normalizeSize } from "./sizes";
 import type { StockProduct, StockTotal } from "./inventory";
 
@@ -25,7 +26,7 @@ export const colorKey = (name:string) => name.trim().toLocaleLowerCase("ru").rep
 export const variantKey = (product:string,color:string,size:string) => JSON.stringify([product,colorKey(color),normalizeSize(size)]);
 
 export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):BalanceSheet {
-  const sizes = new Set(["S","M","L","XL","2XL","3XL","4XL","5XL"]);
+  const sizes = new Set(clothingSizes);
   const byProduct = new Map<string,StockTotal[]>();
   for (const t of totals) {
     const list = byProduct.get(t.product_id) ?? [];
@@ -51,7 +52,7 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
   });
   const scarfColors=[...palette.values()].sort(collate.compare);
   const scarves={colors:scarfColors,rows:scarfModels.sort((a,b)=>collate.compare(a.model,b.model)).map(({values,...row})=>({
-    ...row,cells:scarfColors.map(name=>values.get(colorKey(name)) ?? "unknown")
+    ...row,cells:scarfColors.map(name=>values.get(colorKey(name)) ?? null)
   }))};
   const variants = products.filter(p=>!p.stock_by_color).flatMap(product => {
     const modelSizes = product.sizes.map(normalizeSize);
@@ -80,7 +81,7 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
     cells:columns.map((size):BalanceCell=>{
       const count = variant.counts.get(size);
       if (count !== undefined) return count;
-      if (!variant.applicable.size) return "unknown";
+      if (!variant.applicable.size) return clothingSizes.includes(size) ? "unknown" : null;
       if (!variant.applicable.has(size)) return null;
       if (variant.listed === null) return "unknown";
       return variant.listed.has(size) ? "yes" : "no";

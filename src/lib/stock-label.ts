@@ -1,6 +1,6 @@
 import { normalizeSize } from "./sizes";
 
-const clothingSizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+export const clothingSizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
 
 export function labelSizeNumber(size: string): number | null {
   const index = clothingSizes.indexOf(normalizeSize(size));

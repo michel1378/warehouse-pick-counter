@@ -58,7 +58,7 @@ export function BalanceEditor({cell,sheet,onClose,onSaved,onConflict}:{cell:Edit
       <label>Модель<select value={product} required disabled={!cell.add} onChange={e=>setProduct(e.target.value)}>
         {[...models].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <label>Цвет<input required autoFocus={!fixed} readOnly={fixed && !renameAllowed} maxLength={80} value={color} onChange={e=>setColor(e.target.value)}/></label>
-      {renameAllowed && color.trim()!==cell.color && <small>Цвет изменится у всех шарфов этой модели с пометкой «{cell.color}». Их QR сохранятся.</small>}
+      {renameAllowed && color.trim()!==cell.color && <small>Цвет изменится у всех вещей этой модели с пометкой «{cell.color}». Их QR сохранятся.</small>}
       {!cell.scarf && <label>Размер{cell.add ? <select value={size} onChange={e=>setSize(e.target.value)}>{sheet.sizes.map(s=><option key={s}>{s}</option>)}</select> : <input readOnly value={size}/>}</label>}
       <label>Фактический остаток, шт.<input required type="number" autoFocus={fixed} min="0" max="100000" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
       {validCount && <div className={styles.preview} aria-live="polite">

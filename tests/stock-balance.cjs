@@ -42,4 +42,13 @@ assert.equal(sheet.scarves.rows[0].counted,5);
 assert.equal(sheet.rows.length,3);
 assert.equal(buildBalanceSheet(models,[]).rows.length,2);
 assert.equal(buildBalanceSheet(models,[]).scarves.rows[0].counted,null);
+const accessories=buildBalanceSheet([
+  {id:"hat",name:"Шапки",stock_by_color:true,sizes:[],stock_details:{colors:[{name:"Чёрный",sizes:null},{name:"Серый",sizes:null}]}},
+  {id:"scarf",name:"Шарф",stock_by_color:true,sizes:[],stock_details:{colors:[{name:"Белый",sizes:null}]}}
+],[{product_id:"hat",color:"черный",size:"1",available:0}]);
+const hats=accessories.scarves.rows.find(r=>r.productId==="hat");
+assert.equal(hats.cells[accessories.scarves.colors.indexOf("Чёрный")],0);
+assert.equal(hats.cells[accessories.scarves.colors.indexOf("Серый")],"unknown");
+assert.equal(hats.cells[accessories.scarves.colors.indexOf("Белый")],null);
+assert.equal(accessories.rows.length,0);
 console.log("PASS separate clothing and scarf tables, all catalog models, numeric precedence, normalized colors and legacy sizes.");
