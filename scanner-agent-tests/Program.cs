@@ -15,6 +15,18 @@ foreach (var value in new[] { "0012345678", "12345678901234567890", "12345678901
 Check(BarcodePolicy.Normalize(" p00 119280697\r\n") == "p00 119280697", "internal whitespace preserved");
 Check(BarcodePolicy.Type("P00119280697") == "yandex", "yandex");
 foreach (var value in new[] { "ABC123", "TEST123", "P1234567", "Р00119280697", "P1234567A", "１２３４５６７８" }) Check(BarcodePolicy.Type(value) == "invalid", "reject " + value);
+const string unit = "KK-000000000042";
+foreach (var prefix in new[] { "KK", "kk", "ЛЛ", "лл", "КК", "кк", "00" }) {
+    var code = BarcodePolicy.Normalize($" {prefix}-000000000042\r\n");
+    Check(code == unit && BarcodePolicy.Type(code) == "stock", $"stock prefix {prefix}");
+}
+foreach (var malformed in new[] { "KK-00001", "KK-0000000000420", "KK-00000000004X", "KK-00000000004２", "KK000000000042", "KK-00000 000042" })
+    Check(BarcodePolicy.Type(BarcodePolicy.Normalize(malformed)) == "invalid", $"malformed stock label {malformed}");
+foreach (var mode in new[] { "pick", "return", "web" }) {
+    Check(ScanFeedback.LocalNotice(BarcodePolicy.Normalize("00-000000000000"), mode) is not null, "trial label stops locally");
+    Check((ScanFeedback.LocalNotice(unit, mode) is not null) == (mode == "web"), "web mode skips only stock QR");
+    Check(ScanFeedback.LocalNotice("0012345678", mode) is null, "carrier orders stay enabled");
+}
 var fingerprint = new ScannerFingerprint(0x1234, 0xabcd);
 Check(ScannerFingerprint.Resolve(fingerprint, [("new-path", fingerprint)]) == "new-path", "changed Windows path");
 Check(ScannerFingerprint.Resolve(fingerprint, []) is null, "unplug");
@@ -87,6 +99,37 @@ foreach (var item in queue.Load()) {
     await QueueDelivery.Deliver(item,e=>api.SendAsync(config,e),(e,r)=>{queue.Acknowledge(e,r);return Task.CompletedTask;});
 }
 Check(queue.Load().Count == 0 && Directory.GetFiles(Path.Combine(root,"receipts")).Length == 2, "business result retained, queue continues");
+// Capture the operation with the scan. Retries must not use a later selection.
+var stockPacket = new RawScan("fixture", unit.Length, unit, 110, 8);
+var group = Guid.NewGuid();
+ScanEvent Capture(string mode, Guid? orderId, string code = unit) =>
+    ScanEvent.Capture(stockPacket with { Barcode = code }, first.EmployeeIdentifier, first.ShiftId, DateTimeOffset.UtcNow, mode, orderId);
+foreach (var mode in new[] { "pick", "return", "web" }) {
+    using var body = JsonDocument.Parse(JsonSerializer.Serialize(Capture(mode, group, first.Barcode)));
+    Check(!body.RootElement.TryGetProperty("stock_mode", out _) && !body.RootElement.TryGetProperty("stock_order_id", out _), "carrier wire format unchanged");
+}
+var single = Capture("pick", null);
+var grouped = Capture("pick", group);
+var returned = Capture("return", group);
+Check(single.StockMode == "pick" && single.StockOrderId is null && grouped.StockOrderId == group, "single and grouped stock picks");
+Check(returned.StockMode == "return" && returned.StockOrderId is null, "return never inherits a pick group");
+queue.Enqueue(grouped); queue.Enqueue(returned);
+var restored = new ScanQueue(root).Load();
+Check(restored.SequenceEqual(new[] { grouped, returned }), "offline stock direction, group and order preserved");
+foreach (var wrongMode in new string?[] { null, "return" }) {
+    handler.Body = JsonSerializer.Serialize(new { eventId = grouped.EventId, acknowledged = true, result = "rejected", reason = "invalid", stockMode = wrongMode });
+    try { await QueueDelivery.Deliver(grouped,e=>api.SendAsync(config,e),(e,r)=>{queue.Acknowledge(e,r);return Task.CompletedTask;}); throw new Exception("wrong stock mode acknowledged"); } catch (HttpRequestException) { }
+    Check(queue.Load().Count == 2, "unrelated carrier or return acknowledgement cannot discard pick");
+}
+foreach (var item in restored) {
+    handler.Body = JsonSerializer.Serialize(new { eventId = item.EventId, acknowledged = true, result = item == grouped ? "rejected" : "counted",
+        reason = item == grouped ? "already_picked" : "returned", stockMode = item.StockMode, message = "Ответ склада" });
+    await QueueDelivery.Deliver(item,e=>api.SendAsync(config,e),(e,r)=>{queue.Acknowledge(e,r);return Task.CompletedTask;});
+    using var body = JsonDocument.Parse(handler.LastBody!);
+    Check(body.RootElement.GetProperty("stock_mode").GetString() == item.StockMode, "stock mode sent to server");
+    Check(body.RootElement.TryGetProperty("stock_order_id", out var id) ? id.GetGuid() == group && item == grouped : item == returned, "only grouped pick has order id");
+}
+Check(queue.Load().Count == 0, "rejected repeated stock scan does not block the next event");
 foreach (var transition in new[] { ("start", "active"), ("pause", "paused"), ("resume", "active"), ("finish", "none") }) {
     handler.Body = JsonSerializer.Serialize(new { employeeName = "Worker", status = transition.Item2, id = Guid.NewGuid() });
     using (var cancel = new CancellationTokenSource(20)) {
@@ -106,6 +149,12 @@ using(var raw = new RawInput(false)) {
     raw.ProcessKey("fixture",Keys.Enter); Check(packets.Count == 3,"empty completion feedback");
     raw.ProcessKey("fixture",Keys.D1); raw.ExpireCaptures(Environment.TickCount64 + 3000);
     Check(packets.Count == 4 && packets[3].Error is not null,"unterminated packet feedback");
+    foreach(var minus in new[] { Keys.OemMinus, Keys.Subtract }) {
+        raw.ProcessKey("fixture", Keys.K); raw.ProcessKey("fixture", Keys.K); raw.ProcessKey("fixture", minus);
+        for(var i=0;i<10;i++) raw.ProcessKey("fixture",Keys.D0);
+        raw.ProcessKey("fixture", Keys.D4); raw.ProcessKey("fixture", Keys.D2); raw.ProcessKey("fixture", Keys.Enter);
+        Check(packets[^1].Error is null && BarcodePolicy.Normalize(packets[^1].Barcode) == unit, "stock QR scanner packet");
+    }
 }
 var machine = new AgentConfig { Fingerprint = fingerprint, ScannerDevice = "saved" };
 EmployeeSwitch.Apply(machine, new EmployeeSession { Id = first.EmployeeIdentifier }, 0);
@@ -128,11 +177,27 @@ var uiThread = new Thread(() => {
         Check(!string.IsNullOrEmpty(rejection),"each rejected physical packet has feedback"); form.SetNotice(rejection!,true);Check(form.NoticeText==rejection,"feedback reaches UI");
     }
     Check(ScanFeedback.Rejection(packet,false,false,false,true) is null,"valid packet saved path");
-    form.SetShift(new ShiftState { Status="active", Id=Guid.NewGuid() });
+    var active = new ShiftState { Status="active", Id=Guid.NewGuid(), Orders=12 };
+    form.SetShift(active); form.Show();
+    var grid = form.Controls.OfType<TableLayoutPanel>().Single();
+    Button FindButton(string caption) => grid.Controls.OfType<FlowLayoutPanel>().SelectMany(p => p.Controls.OfType<Button>()).Single(b => b.Text == caption);
+    Check(form.StockMode == "pick" && form.StockOrderId is null, "default one QR per order");
+    FindButton("Возвраты").PerformClick(); form.SetShift(active);
+    Check(form.StockMode == "return" && !FindButton("Несколько вещей в заказе").Enabled, "explicit returns survive refresh");
+    form.SetStockScan(new ScanResponse { StockMode = "return", Result = "counted", Message = "Вещь возвращена" });
+    Check(form.NoticeText.Contains("Вещь возвращена") && grid.GetControlFromPosition(1,3)?.Text == "12", "stock feedback leaves transport orders unchanged");
+    FindButton("QR через сайт").PerformClick(); Check(form.StockMode == "web", "agent temporarily ignores item QR");
+    FindButton("Сборка").PerformClick(); FindButton("Несколько вещей в заказе").PerformClick();
+    var order = form.StockOrderId; form.SetShift(active);
+    Check(order is not null && form.StockOrderId == order && !FindButton("Возвраты").Enabled, "one group survives refresh until finished");
+    FindButton("Завершить заказ").PerformClick();
+    Check(form.StockMode == "pick" && form.StockOrderId is null, "group ends explicitly");
+    FindButton("Возвраты").PerformClick();
     form.SetBusy(true); Check(!form.PauseEnabled,"busy disables shift actions");
     form.SetShiftChecking(); form.SetBusy(false); form.UpdateTimer(new ShiftState { Status="active" });
     Check(form.ShiftText=="Проверяем…" && !form.PauseEnabled,"uncertain state survives timer and busy reset");
     form.SetShift(new ShiftState { Status="paused", Id=Guid.NewGuid() });
+    Check(form.StockMode == "pick" && !FindButton("Возвраты").Enabled, "pause resets return mode");
     Check(!form.PauseEnabled && form.ShiftText.StartsWith("Пауза"),"reconciliation restores appropriate buttons");
     form.SetPending(0);Check(form.PendingText=="Все данные синхронизированы","zero pending synced");
     form.SetPending(2);Check(form.PendingText.Contains("2"),"pending count visible");

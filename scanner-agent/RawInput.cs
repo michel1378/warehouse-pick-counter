@@ -95,7 +95,7 @@ internal sealed class RawInput : NativeWindow, IDisposable
         if (key >= Keys.D0 && key <= Keys.D9) { const string shifted = ")!@#$%^&*("; var i = (int)key - (int)Keys.D0; return shift ? shifted[i] : (char)('0' + i); }
         if (key >= Keys.NumPad0 && key <= Keys.NumPad9) return (char)('0' + (int)key - (int)Keys.NumPad0);
         if (key >= Keys.A && key <= Keys.Z) return (char)((shift ? 'A' : 'a') + (int)key - (int)Keys.A);
-        return key switch { Keys.OemMinus => shift ? '_' : '-', Keys.Oemplus => shift ? '+' : '=', Keys.Space => ' ', Keys.Decimal => '.', _ => null };
+        return key switch { Keys.OemMinus => shift ? '_' : '-', Keys.Subtract => '-', Keys.Oemplus => shift ? '+' : '=', Keys.Space => ' ', Keys.Decimal => '.', _ => null };
     }
     private sealed class Capture { public StringBuilder Text { get; } = new(); public List<long> Times { get; } = []; public bool Shift; public long LastAt; public string? Error; public void Reset() { Text.Clear(); Times.Clear(); Shift = false; LastAt = 0; Error = null; } }
     [StructLayout(LayoutKind.Sequential)] private struct RAWINPUTDEVICE { public ushort UsagePage, Usage; public uint Flags; public IntPtr Target; }

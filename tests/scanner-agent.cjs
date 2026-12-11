@@ -8,6 +8,11 @@ const mocks={
   rpc:async(name,args)=>{calls.push({name,args});
    if(mode==='schema')return {error:{code:'42703'}};
    if(mode==='db')return {error:{code:'08006'}};
+   if(name==='scanner_stock_scan') {
+     if(args.p_probe)return {data:{ready:true,stockVersion:1}};
+     const q=args.p_request;
+     return {data:{eventId:q.event_id,stockMode:q.stock_mode,acknowledged:true,result:/^00-[0-9]{12}$/.test(q.barcode)?'counted':'rejected',reason:'fixture'}};
+   }
    if(args.p_probe)return {data:{ready:true,scanReady:true,version:2}};
    const q=args.p_request;return {data:{eventId:q.event_id,acknowledged:true,result:mode==='inactive'?'rejected':mode==='duplicate'?'duplicate':load('src/lib/barcode.ts').validBarcode(q.barcode)?'counted':'rejected',reason:mode==='inactive'?'employee_inactive':'fixture'}};
   }
@@ -23,6 +28,32 @@ const request=(payload=body,token='test',method='POST')=>new NextRequest('https:
  mode='ready';assert.equal((await (await scan.GET(request(body,'test','GET'))).json()).ready,true);
  assert.equal((await scan.GET(request(body,'wrong','GET'))).status,401);assert.equal((await scan.POST(request(body,'wrong'))).status,401);
  for(const [input,normalized,valid] of JSON.parse(fs.readFileSync('tests/fixtures/barcodes.json'))){const policy=load('src/lib/barcode.ts');assert.equal(policy.normalizeBarcode(input),normalized);assert.equal(policy.validBarcode(normalized),valid);if(input.includes('\0'))continue;const r=await scan.POST(request({...body,barcode:input}));assert.equal(r.status,200);assert.equal(calls.at(-1).args.p_request.barcode,normalized);assert.equal((await r.json()).result,valid?'counted':'rejected');}
+ const readiness=await scan.GET(request(body,'test','GET'));
+ assert.equal((await readiness.json()).stockVersion,1);
+ for(const prefix of ['KK','kk','лл','КК','00']){
+   for(const direction of ['pick','return']){
+     const response=await scan.POST(request({...body,barcode:prefix+'-000000000123',stock_mode:direction}));
+     assert.equal(response.status,200);
+     const result=await response.json();
+     assert.equal(result.stockMode,direction);
+     assert.equal(result.result,'counted');
+     const {name,args}=calls.at(-1);
+     assert.equal(name,'scanner_stock_scan');
+     assert.equal(args.p_request.barcode,'00-000000000123');
+     assert.equal(args.p_request.employee_identifier,undefined);
+     assert.equal(args.p_request.employee_id,id);
+     assert.equal(args.p_request.scanned_at,body.scanned_at);
+   }
+ }
+ await scan.POST(request({...body,barcode:'KK-000000000123',stock_order_id:id}));
+ assert.equal(calls.at(-1).args.p_request.stock_order_id,id);
+ assert.equal(calls.at(-1).args.p_request.stock_mode,'pick');
+ const malformed=await scan.POST(request({...body,stock_mode:'return'}));
+ assert.equal((await malformed.json()).result,'rejected');
+ assert.equal(calls.at(-1).name,'scanner_stock_scan');
+ assert.equal((await scan.POST(request({...body,stock_mode:'toggle'}))).status,422);
+ await scan.POST(request());
+ assert.equal(calls.at(-1).name,'scanner_scan_v2');
  mode='inactive';assert.equal((await (await scan.POST(request())).json()).result,'rejected');
  mode='duplicate';assert.equal((await (await scan.POST(request())).json()).result,'duplicate');
  // Legacy PIN lookup database error must be transient, not inactive/403.

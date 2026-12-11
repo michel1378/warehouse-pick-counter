@@ -34,7 +34,20 @@ internal sealed record ScanEvent(
     [property: JsonPropertyName("timestamp"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LegacyTimestamp = null,
     [property: JsonPropertyName("average_interval_ms"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? LegacyAverageIntervalMs = null,
     [property: JsonPropertyName("source"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LegacySource = null,
-    [property: JsonPropertyName("durable_at")] DateTimeOffset? DurableAt = null);
+    [property: JsonPropertyName("durable_at")] DateTimeOffset? DurableAt = null,
+    [property: JsonPropertyName("stock_mode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StockMode = null,
+    [property: JsonPropertyName("stock_order_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? StockOrderId = null)
+{
+    public static ScanEvent Capture(RawScan scan, string employee, Guid? shift, DateTimeOffset scannedAt,
+                                    string mode, Guid? orderId)
+    {
+        var stock = BarcodePolicy.IsStock(scan.Barcode);
+        return new ScanEvent(Guid.NewGuid(), scan.Barcode, employee, scan.ElapsedMs, scan.DevicePath,
+            scannedAt, new ScanInputMetadata(scan.AverageIntervalMs, "windows-agent"), shift,
+            DurableAt: DateTimeOffset.UtcNow, StockMode: stock ? mode : null,
+            StockOrderId: stock && mode == "pick" ? orderId : null);
+    }
+}
 
 internal sealed record ScanInputMetadata(
     [property: JsonPropertyName("average_interval_ms")] double AverageIntervalMs,
@@ -45,6 +58,7 @@ internal enum ConnectionState { Connected, NoInternet, ServerUnavailable, Author
 internal sealed class ScanResponse
 {
     public Guid EventId { get; set; }
+    public string? StockMode { get; set; }
     public bool Acknowledged { get; set; }
     public string Reason { get; set; } = "";
     public bool Success { get; set; }

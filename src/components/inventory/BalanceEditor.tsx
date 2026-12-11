@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { saveStockCount } from "@/app/availability/adjust";
-import { unitPattern, type MoveResult } from "@/lib/inventory";
+import { stockCode, uniqueUnitCodes, type MoveResult } from "@/lib/inventory";
 import { colorKey, variantKey, type BalanceSheet } from "@/lib/stock-balance";
 import styles from "./StockBalanceBoard.module.css";
 
@@ -28,10 +28,10 @@ export function BalanceEditor({cell,sheet,onClose,onSaved,onConflict}:{cell:Edit
   const delta=counted-(cell.expected ?? 0);
   const gap=validCount ? Math.max(0,previousGap-delta) : 0;
   const codes=identify && gap>0 ? rawCodes.trim().split(/\s+/).filter(Boolean) : [];
-  const invalidCode=codes.some(c=>!unitPattern.test(c));
-  const duplicate=new Set(codes).size!==codes.length;
+  const invalidCode=codes.some(c=>!stockCode.safeParse(c).success);
+  const duplicate=!uniqueUnitCodes(codes);
   const tooMany=codes.length>Math.min(gap,1000);
-  const codeError=invalidCode ? "Проверьте формат QR: 00- и 12 цифр." : duplicate ? "Один QR введён дважды." :
+  const codeError=invalidCode ? "Укажите QR вещей с KK- и 12 цифрами. Старые наклейки 00- тоже действуют." : duplicate ? "Один QR введён дважды." :
     tooMany ? "QR больше, чем можно погасить за этот пересчёт." : "";
   async function submit(event:React.FormEvent) {
     event.preventDefault();
@@ -67,9 +67,10 @@ export function BalanceEditor({cell,sheet,onClose,onSaved,onConflict}:{cell:Edit
         {delta>0 && <p>{delta>previousGap ? `Новых этикеток к печати: ${delta-previousGap}.` : "У найденных вещей остаются прежние QR."}</p>}
       </div>}
       {gap>0 && <><label className={styles.check}><input type="checkbox" checked={identify} onChange={e=>setIdentify(e.target.checked)}/>У меня есть лишние наклейки</label>
-        {identify && <label>QR для погашения<textarea rows={3} value={rawCodes} onChange={e=>setRawCodes(e.target.value)}
+        {identify && <><p>Перед сканированием лишних наклеек выберите «QR через сайт» в сканер-агенте, если он открыт.</p>
+        <label>QR для погашения<textarea rows={3} value={rawCodes} onChange={e=>setRawCodes(e.target.value)}
           placeholder="Отсканируйте только лишние наклейки, каждый QR с новой строки"/>
-          <small>{codeError || `Будет погашено: ${codes.length}. Без номера останется: ${gap-codes.length}. Повторного списания не будет.`}</small></label>}</>}
+          <small>{codeError || `Будет погашено: ${codes.length}. Без номера останется: ${gap-codes.length}. Повторного списания не будет.`}</small></label></>}</>}
       <button className="primary" type="submit" disabled={!validCount || !!codeError}>{busy?"Сохраняем…":"Сохранить"}</button>
     </fieldset>
     <button className="secondary" type="button" disabled={busy} onClick={onClose}>Закрыть</button>

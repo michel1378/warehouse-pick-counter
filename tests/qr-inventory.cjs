@@ -3,6 +3,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { PGlite } = require("@electric-sql/pglite");
+const ts = require("typescript");
+require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+  compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020}
+}).outputText, filename);
+const {movement, unitCode, normalizeUnitCode, sampleUnitCode, uniqueUnitCodes}=require("../src/lib/inventory.ts");
 
 async function main() {
   const db = new PGlite();
@@ -21,6 +26,24 @@ async function main() {
     const call=async(kind,data,id=randomUUID())=>(await db.query("select move_stock_units($1,$2,$3,'Тест',$4::jsonb) as r",[id,kind,actor,JSON.stringify(data)])).rows[0].r;
     const available=async()=>Number((await db.query("select available from stock_unit_totals")).rows[0].available);
     const code=i=>"00-"+String(i).padStart(12,"0");
+    assert.equal(unitCode(5),"KK-000000000005");
+    assert.equal(normalizeUnitCode(unitCode(0)),sampleUnitCode);
+    for (const prefix of ["KK","kk","ЛЛ","лл","КК","кк","00"]) {
+      const raw=prefix+"-000000000005";
+      for (const kind of ["pick","return"]) {
+        assert.equal(movement.parse({id:randomUUID(),kind,data:{code:raw}}).data.code,code(5));
+      }
+    }
+    const listRequest = codes=>movement.safeParse({id:randomUUID(),kind:"return_list",data:{lines:codes.map(c=>line(1,[c]))}});
+    for(const invalid of ["123456789012","P123456789","KK-12345","KK-0000000000005","KK-00000000000a","XX-000000000005"]) {
+      assert.equal(normalizeUnitCode(invalid),null);
+      assert.equal(listRequest([invalid]).success,false);
+    }
+    assert.equal(listRequest([unitCode(0)]).success,false);
+    assert.equal(uniqueUnitCodes([unitCode(1),code(1)]),false);
+    assert.equal(listRequest([unitCode(1),code(1)]).success,false);
+    const mixed = listRequest([unitCode(1),code(2)]).data;
+    assert.deepEqual(mixed.data.lines.map(l=>l.codes),[[code(1)],[code(2)]]);
     const batch=randomUUID();
     const receipt=await call("receive",{lines:[line(150)]},batch);
     assert.equal(receipt.labels,150);assert.equal(await available(),150);

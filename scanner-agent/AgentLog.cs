@@ -16,7 +16,7 @@ internal static class AgentLog
             } catch { /* Logging never interrupts capture/delivery. */ }
         }
     });
-    public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.3.0";
+    public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.4.0";
     public static void Info(string message) => Write("info", message);
     public static void Error(string message, Exception? error = null) => Write("error", message + " exception_type=" + error?.GetType().Name);
     private static void Write(string level,string message) {

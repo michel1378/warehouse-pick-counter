@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { moveUnits } from "@/app/inventory/actions";
-import { unitCode, unitPattern, type Movement, type MoveResult, type StockProduct, type StockTotal } from "@/lib/inventory";
+import { normalizeUnitCode, sampleUnitCode, stockCode, uniqueUnitCodes, type Movement, type MoveResult, type StockProduct, type StockTotal } from "@/lib/inventory";
 import { blankLine, type DraftLine } from "./dictation";
 import { StockBalanceBoard } from "./StockBalanceBoard";
 import { buildBalanceSheet } from "@/lib/stock-balance";
@@ -111,12 +111,13 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   }
   function submitScan(e:React.FormEvent) {
     e.preventDefault();
-    const code=scanner.current?.value.trim() ?? "";
-    if (!code || !restored || retry || (mode!=="pick" && mode!=="return")) return;
+    const raw=scanner.current?.value.trim() ?? "";
+    if (!raw || !restored || retry || (mode!=="pick" && mode!=="return")) return;
     if (locked.current) {setNotice("Предыдущий скан сохраняется. Этот код остался в поле, нажмите Enter ещё раз.");return;}
     if (scanner.current) scanner.current.value="";
-    if (code===unitCode(0)) {setError(false);setNotice("Пробная этикетка считана. Остатки прежние.");setLast(null);return;}
-    if (!unitPattern.test(code)) {setError(true);setNotice("Нужен складской QR с префиксом 00-.");return;}
+    const code=normalizeUnitCode(raw);
+    if (code===sampleUnitCode) {setError(false);setNotice("Пробная этикетка считана. Остатки прежние.");setLast(null);return;}
+    if (!code) {setError(true);setNotice("Нужен складской QR с KK- и 12 цифрами.");return;}
     const id=crypto.randomUUID();
     void send(mode==="pick" ? {id,kind:mode,data:{code,orderId:group?.id ?? id}} : {id,kind:mode,data:{code}});
   }
@@ -125,7 +126,7 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
     if (mode!=="receive" && mode!=="return_list") return;
     const entries=lines.map(({product,size,color,quantity,codes})=>({product,size,color:color.trim(),quantity,codes}));
     const codes=entries.flatMap(l=>l.codes);
-    if (entries.some(l=>l.codes.length>l.quantity) || codes.some(c=>!unitPattern.test(c)) || new Set(codes).size!==codes.length) {
+    if (entries.some(l=>l.codes.length>l.quantity) || codes.some(c=>!stockCode.safeParse(c).success) || !uniqueUnitCodes(codes)) {
       setError(true);setNotice("Проверьте считывания: QR должны быть уникальными и соответствовать количеству.");return;
     }
     if (mode==="receive") {
@@ -152,10 +153,11 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
             setError(false);scanner.current?.focus();
           } catch {setError(true);setNotice("Не удалось сохранить режим сборки в этой вкладке.");}
         }}>{group ? "Завершить заказ" : "Несколько вещей в заказе"}</button></div>}
+      {mode!=="receive" && <p>Для работы в этом окне выберите «QR через сайт» в сканер-агенте. После ручной работы вернитесь к «Сборке».</p>}
       {retry ? <button className="primary" disabled={busy} onClick={()=>void send(retry)}>Повторить запрос</button> :
         (mode==="pick" || mode==="return") ? <form onSubmit={submitScan}><div className="stock-fields scan-fields">
           <label>{mode==="pick" ? "QR вещи для сборки" : "QR вещи, готовой вернуться на полку"}
-          <input key={mode} ref={scanner} autoFocus autoComplete="off" placeholder="00-…" spellCheck={false}/></label>
+          <input key={mode} ref={scanner} autoComplete="off" placeholder="KK-…" spellCheck={false}/></label>
           <button className="primary" disabled={busy}>{mode==="pick" ? "Собрать" : "Вернуть на полку"}</button></div></form> :
         <form key={formKey} onSubmit={submitList}><fieldset disabled={busy} className="stock-form">
           {mode==="receive" && <label>Название партии (по желанию)<input maxLength={120} value={batchName}

@@ -3,10 +3,10 @@
 import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { createAdminClient, logSupabaseError } from "@/lib/supabase";
-import { unitPattern, type MoveResult } from "@/lib/inventory";
+import { stockCode, uniqueUnitCodes, type MoveResult } from "@/lib/inventory";
 
 const change = z.object({
-  codes:z.array(z.string().regex(unitPattern)).max(1000).default([]),
+  codes:z.array(stockCode).max(1000).refine(uniqueUnitCodes,"Один QR указан дважды.").default([]),
   id:z.string().uuid(),product:z.string().uuid(),color:z.string().trim().min(1).max(80),
   size:z.string().trim().min(1).max(16),expected:z.number().int().nonnegative().nullable(),
   quantity:z.number().int().min(0).max(100000),originalColor:z.string().trim().min(1).max(80).nullable()

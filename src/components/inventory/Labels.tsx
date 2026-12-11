@@ -23,7 +23,7 @@ export function Labels({labels,sample,page,batch,total,info}:{info:LabelBatch|nu
         <h2>Партия П-{info.batch_number}{info.note && " · "+info.note}</h2>
         <ul>{info.batch_manifest.map((line,i)=><li key={i}>{variantName(line)} · {line.quantity} шт.</li>)}</ul>
         <p>{info.time} · {info.actor_name} · Выпущено {info.issued} · Погашено {info.voided}</p>
-        {total>0 && <p>Повторная печать даёт те же QR. На каждую вещь наклеивайте отдельный код.</p>}
+        {total>0 && <p>Старые наклейки 00- и новые KK- с одинаковыми цифрами относятся к одной вещи. На каждую вещь наклеивайте отдельный код.</p>}
       </section>}
       {unmapped.length>0 && <p role="status">Для размера «{unmapped.join("», «")}» нет номера в шкале S–5XL. На этих наклейках будут модель, цвет и QR.</p>}
       {total===0 && <p>Все QR этой партии погашены.</p>}

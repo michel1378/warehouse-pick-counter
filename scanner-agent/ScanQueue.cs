@@ -13,7 +13,7 @@ internal sealed class ScanQueue(string folder)
     public void Enqueue(ScanEvent item) { lock (_sync) { var queue = Read(); if (queue.All(e => e.EventId != item.EventId)) queue.Add(item); Write(queue); } }
     public void Remove(Guid eventId) { lock (_sync) { var queue = Read(); queue.RemoveAll(e => e.EventId == eventId); Write(queue); } }
     public void Acknowledge(ScanEvent item, ScanResponse response) {
-        if (!response.Acknowledged || response.EventId != item.EventId || response.Result is not ("counted" or "duplicate" or "rejected") || string.IsNullOrEmpty(response.Reason)) throw new HttpRequestException("Invalid event acknowledgement");
+        QueueDelivery.Validate(item, response);
         lock (_sync) {
             var receipts = Path.Combine(folder, "receipts"); Directory.CreateDirectory(receipts);
             var target = Path.Combine(receipts, item.EventId + ".dpapi");

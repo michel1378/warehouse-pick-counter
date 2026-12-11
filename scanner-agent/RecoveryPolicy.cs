@@ -10,9 +10,18 @@ internal sealed class RecoveryPolicy
 }
 internal static class QueueDelivery
 {
+    public static void Validate(ScanEvent item, ScanResponse response)
+    {
+        // A server without stock support can reject a KK code as a carrier barcode.
+        // Such a reply must never discard the queued inventory movement.
+        if (!response.Acknowledged || response.EventId != item.EventId || response.StockMode != item.StockMode
+            || response.Result is not ("counted" or "duplicate" or "rejected") || string.IsNullOrEmpty(response.Reason))
+            throw new HttpRequestException("Некорректное подтверждение скана");
+    }
+
     public static async Task Deliver(ScanEvent item, Func<ScanEvent,Task<ScanResponse>> send, Func<ScanEvent,ScanResponse,Task> acknowledge) {
         var response = await send(item);
-        if (!response.Acknowledged || response.EventId != item.EventId || response.Result is not ("counted" or "duplicate" or "rejected") || string.IsNullOrEmpty(response.Reason)) throw new HttpRequestException("Некорректное подтверждение скана");
+        Validate(item, response);
         await acknowledge(item, response);
     }
 }
@@ -28,6 +37,13 @@ internal static class ShiftRecovery
 
 internal static class ScanFeedback
 {
+    public static string? LocalNotice(string barcode, string mode)
+    {
+        if (barcode == "KK-000000000000") return "Пробная этикетка считана. Остатки прежние.";
+        if (mode == "web" && BarcodePolicy.IsStock(barcode)) return "QR через сайт · агент пропустил этикетку вещи.";
+        return null;
+    }
+
     public static string? Rejection(RawScan scan, bool dialogOpen, bool uncertain, bool busy, bool active) {
         if (scan.Error is not null) return "Ошибка сканера: " + scan.Error;
         if (dialogOpen) return "Отклонён: закройте окно входа/настроек";

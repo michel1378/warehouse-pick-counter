@@ -38,6 +38,7 @@ internal sealed class AgentContext : ApplicationContext
         menu.Items.Add("Расширенные настройки", null, (_, _) => OpenSettings());
         menu.Items.Add("Выход", null, (_, _) => Exit()); _tray.ContextMenuStrip = menu;
         _tray.DoubleClick += (_, _) => _worker.ShowFront();
+        _worker.ModeChanged += title => _tray.Text = $"{title} · ScannerAgent v{AgentLog.Version}";
         _worker.SettingsRequested += Login;
         _worker.ShiftActionRequested += async action => await ChangeShift(action);
         _worker.ShowFront();
@@ -253,8 +254,10 @@ internal sealed class AgentContext : ApplicationContext
         var rejection = ScanFeedback.Rejection(scan, _loginOpen || _settings is not null,
             _employee?.ShiftUncertain == true, _busy, _employee is not null && _shift.Status == "active" && _shift.Id is not null);
         if (rejection is not null) { _worker.SetNotice(rejection, true); return; }
-        var item = new ScanEvent(Guid.NewGuid(), scan.Barcode, _employee!.Id, scan.ElapsedMs, scan.DevicePath,
-            physicalAt, new ScanInputMetadata(scan.AverageIntervalMs, "windows-agent"), _shift.Id, DurableAt: DateTimeOffset.UtcNow);
+        if (ScanFeedback.LocalNotice(scan.Barcode, _worker.StockMode) is { } notice) { _worker.SetNotice(notice); return; }
+        // Freeze both the direction and the group before the first await. Delivery
+        // may happen offline, after switching modes or restarting the application.
+        var item = ScanEvent.Capture(scan, _employee!.Id, _shift.Id, physicalAt, _worker.StockMode, _worker.StockOrderId);
         _saving++;
         await _captureSave.WaitAsync();
         try
@@ -263,11 +266,13 @@ internal sealed class AgentContext : ApplicationContext
             if (_exiting) return;
             AgentLog.Info($"metric=physical_to_durable event_id={item.EventId} latency_ms={localTimer.ElapsedMilliseconds} queue_length={size}");
             _durableTicks[item.EventId] = System.Diagnostics.Stopwatch.GetTimestamp();
-            await RefreshPending(); _worker.SetNotice("Сохранён локально — ожидает синхронизации");
+            var operation = item.StockMode switch { "pick" => "Списание вещи", "return" => "Возврат вещи", _ => "Заказ" };
+            _worker.SetNotice($"{operation} · в очереди на отправку");
+            await RefreshPending();
             AgentLog.Info($"queued event_id={item.EventId} queue_size={size}");
             if (_online) _ = FlushQueue();
         }
-        catch (Exception ex) { AgentLog.Error("queue write failed", ex); if (!_exiting) _worker.SetNotice("Ошибка сканера: заказ НЕ сохранён. Освободите диск и повторите скан.", true); }
+        catch (Exception ex) { AgentLog.Error("queue write failed", ex); if (!_exiting) _worker.SetNotice("Ошибка сканера: скан НЕ сохранён. Освободите диск и повторите скан.", true); }
         finally { _saving--; _captureSave.Release(); }
     }
 
@@ -288,7 +293,8 @@ internal sealed class AgentContext : ApplicationContext
                 if (_exiting) return;
                 var count = (await Task.Run(Storage.LoadQueue)).Count; await RefreshPending();
                 AgentLog.Info($"synced event_id={item.EventId} result={response.Result} reason={response.Reason} queue_length={count}");
-                if (item.EmployeeIdentifier == _employee?.Id && item.ShiftId == _shift.Id) _worker.SetScan(response);
+                if (item.StockMode is not null) _worker.SetStockScan(response);
+                else if (item.EmployeeIdentifier == _employee?.Id && item.ShiftId == _shift.Id) _worker.SetScan(response);
                 else _worker.SetNotice(response.Message, response.Result != "counted");
                 if (count == 0 && _reconnected is { } since) { AgentLog.Info($"metric=reconnect_queue_drained latency_ms={(DateTimeOffset.UtcNow - since).TotalMilliseconds:F0}"); _reconnected = null; }
             }
