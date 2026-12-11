@@ -16,7 +16,7 @@ async function allPages<T>(load:(offset:number)=>Page<T>):Promise<T[]|null> {
 }
 export async function readStock(db = createAdminClient()) {
   const [products,totals] = await Promise.all([
-    allPages<StockProduct>(offset=>db.from("availability_products").select("id,name,sizes,stock_details,stock_by_color").eq("active",true)
+    allPages<StockProduct>(offset=>db.from("availability_products").select("id,name,sizes,stock_details,stock_by_color,stock_model_count,photo_count").eq("active",true)
       .order("name").order("id").range(offset,offset+499)),
     allPages<StockTotal>(offset=>db.from("stock_unit_totals").select("product_id,name,color,size,available,picked,unidentified")
       .order("name").order("product_id").order("color").order("size").range(offset,offset+499))

@@ -13,7 +13,7 @@ export type BalanceRow = {
   counted: number | null;
 };
 export type ScarfRow = {productId:string;model:string;cells:BalanceCell[];counted:number|null};
-export type BalanceSheet = { unidentified:Record<string,number>; sizes: string[]; rows: BalanceRow[]; scarves:{colors:string[];rows:ScarfRow[]} };
+export type BalanceSheet = { photoRoutes?:Record<string,string>; unidentified:Record<string,number>; sizes: string[]; rows: BalanceRow[]; scarves:{colors:string[];rows:ScarfRow[]} };
 
 const sizeOrder = ["XXS","XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL","7XL"];
 const collate = new Intl.Collator("ru", {numeric:true, sensitivity:"base"});
@@ -92,5 +92,6 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
   for (const t of totals) {
     if (t.unidentified && active.has(t.product_id)) unidentified[variantKey(t.product_id,t.color,t.size)]=Number(t.unidentified);
   }
-  return {sizes:columns, rows, scarves, unidentified};
+  return {sizes:columns, rows, scarves, unidentified, photoRoutes:Object.fromEntries(products.filter(p=>p.photo_count || p.stock_model_count).map(p=>[p.id,
+    "/api/availability/"+p.id+(p.photo_count ? "/gallery" : "/photo?kind=model&index=0")]))};
 }
