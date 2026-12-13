@@ -46,7 +46,7 @@ export function Labels({labels,sample,page,batch,total,info}:{info:LabelBatch|nu
       return <article className="stock-label" key={label.code}>
         <div className="label-body"><img src={label.image} alt={label.code}/><div>
           {number!==null && <b>{number}</b>}
-          {accessory ? <strong className="scarf-label-color">{label.color}</strong> : <span>{label.color}</span>}
+          {accessory ? <strong className={scarf && paper==="40x30" && label.color.length>=9 ? "scarf-label-color long-color" : "scarf-label-color"}>{label.color}</strong> : <span>{label.color}</span>}
         </div></div>
         {(!accessory || scarf) && <>
           <strong className={scarf ? "scarf-model" : undefined}>{scarf ?? label.product}</strong>
