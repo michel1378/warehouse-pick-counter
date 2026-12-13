@@ -11,3 +11,11 @@ export function labelSizeNumber(size: string): number | null {
 export function labelProductName(name: string): string {
   return name.replace(/\s+(?:[-–—]\s*)?(?:остал(?:ись|ось|ся|ась)\s+от\s+.+|(?:[2-5]?XL|X{2,5}L|[SML])\s+нет(?:[\s,.!].*)?)$/iu, "").trim();
 }
+
+// Scarf labels carry the model and serial number, but no clothing size.
+export function scarfLabelName(product: string): string | null {
+  const name = product.replace(/\s+[-–—]\s*кончились$/iu, "").trim();
+  const suffix = name.match(/^(.+?)\s+шарф$/iu);
+  if (suffix) return "Шарф " + suffix[1].toLowerCase();
+  return /^шарф(?:\s|$)/iu.test(name) ? name : null;
+}

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { LabelBatch } from "@/lib/label-batches";
-import { labelSizeNumber } from "@/lib/stock-label";
+import { labelSizeNumber, scarfLabelName } from "@/lib/stock-label";
 import { variantName } from "./BatchList";
 
 export type Label = { code:string; product:string; color:string; size:string | null; image:string };
@@ -40,14 +40,18 @@ export function Labels({labels,sample,page,batch,total,info}:{info:LabelBatch|nu
       </div><p>В окне печати выберите свой принтер, размер рулона и масштаб 100 %. Отключите колонтитулы.</p></>}
     </div>
     <div className="label-stack">{selected.map(label=>{
-      const scarf = label.size===null;
+      const accessory = label.size===null;
+      const scarf = accessory ? scarfLabelName(label.product) : null;
       const number = label.size===null ? null : labelSizeNumber(label.size);
       return <article className="stock-label" key={label.code}>
         <div className="label-body"><img src={label.image} alt={label.code}/><div>
           {number!==null && <b>{number}</b>}
-          {scarf ? <strong className="scarf-label-color">{label.color}</strong> : <span>{label.color}</span>}
+          {accessory ? <strong className="scarf-label-color">{label.color}</strong> : <span>{label.color}</span>}
         </div></div>
-        {!scarf && <><strong>{label.product}</strong><small>{label.code}</small></>}
+        {(!accessory || scarf) && <>
+          <strong className={scarf ? "scarf-model" : undefined}>{scarf ?? label.product}</strong>
+          <small>{label.code}</small>
+        </>}
       </article>;
     })}</div>
   </main>;

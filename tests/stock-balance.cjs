@@ -6,7 +6,7 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 
 const {buildBalanceSheet} = require("../src/lib/stock-balance.ts");
-const {labelSizeNumber,labelProductName} = require("../src/lib/stock-label.ts");
+const {labelSizeNumber,labelProductName,scarfLabelName} = require("../src/lib/stock-label.ts");
 assert.deepEqual(["S","M","L","XL","2XL","3XL","4XL","5XL"].map(labelSizeNumber),[1,2,3,4,5,6,7,8]);
 assert.equal(labelSizeNumber(" xxxxXL "),8);
 assert.equal(labelSizeNumber("ОТ"),null);
@@ -14,6 +14,11 @@ assert.equal(labelProductName("Рубашка (в полоску) - ОСТАЛИ
 assert.equal(labelProductName("Брюки ОСТАЛИСЬ ОТ 2XL"),"Брюки");
 assert.equal(labelProductName("Лонгслив - XL НЕТ, ЗАКАЗЫ ПРИНИМАЕМ"),"Лонгслив");
 assert.equal(labelProductName("Рубашка (в полоску)"),"Рубашка (в полоску)");
+assert.equal(scarfLabelName("790 шарф"),"Шарф 790");
+assert.equal(scarfLabelName("Магический шарф"),"Шарф магический");
+assert.equal(scarfLabelName("ОГРОМНЕЙШИЙ ШАРФ - КОНЧИЛИСЬ"),"Шарф огромнейший");
+assert.equal(scarfLabelName("Шарф 790"),"Шарф 790");
+assert.equal(scarfLabelName("Шапки"),null);
 const models = [
   {id:"a", name:"Альпака", sizes:["XL","S","M"], stock_details:{colors:[
     {name:"Серый", sizes:["S","XL"]}, {name:"Синий", sizes:null}
