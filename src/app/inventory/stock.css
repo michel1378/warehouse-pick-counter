@@ -11,4 +11,5 @@
 .stock-order-mode{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:8px}.stock-order-mode small{display:block;color:var(--muted);margin-top:3px}
 .stock-label>strong.scarf-model{text-align:center;font-size:8pt;line-height:1.04;max-height:6mm;overflow-wrap:anywhere}
 .stock-label>.scarf-model+small{font-size:8pt}
-.scarf-label-color.long-color{font-size:7.5pt}
+.label-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) auto;gap:12px;align-items:end;justify-content:start}
+@media(max-width:600px){.label-range{grid-template-columns:repeat(2,minmax(0,1fr))}.label-range button{grid-column:1/-1}}
