@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { AvailabilityProduct, AvailabilityDetails, AvailabilityImage } from "@/lib/availability";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { normalizeSize } from "@/lib/sizes";
+import type { BalanceSheet } from "@/lib/stock-balance";
+import { labelProductName } from "@/lib/stock-label";
 
 function ZoomImage({ src, alt }: { src: string; alt: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -115,10 +117,61 @@ function AvailabilityForm({ product, onSaved, onClose }: { product: Availability
   </form>;
 }
 
-export function AvailabilityCatalog({ admin = false }: { admin?: boolean }) {
+function ProductStock({product,sheet,stale}:{product:AvailabilityProduct;sheet?:BalanceSheet|null;stale?:boolean}) {
+  const rows=sheet?.rows.filter(row=>row.productId===product.id) ?? [];
+  const accessory=sheet?.scarves.rows.find(row=>row.productId===product.id);
+  const lines:{color:string;detail:string}[]=[];
+  if (sheet && accessory && accessory.counted!==null) {
+    accessory.cells.forEach((v,i)=>{
+      if (typeof v==="number") lines.push({color:sheet.scarves.colors[i],detail:v ? v+" шт." : "Нет в наличии"});
+    });
+  } else if (sheet && rows.some(r=>r.counted!==null)) {
+    for (const row of rows) {
+      const available=row.cells.flatMap((v,i)=>{
+        if (typeof v==="number" && v>0) return [sheet.sizes[i]+" × "+v];
+        if (v==="yes") return [sheet.sizes[i]+" (по карточке)"];
+        return [];
+      });
+      lines.push({color:row.color,detail:available.join(" · ") || (row.counted===null ? "Нет пересчёта" : "Нет в наличии")});
+    }
+  }
+  if (!lines.length) return <><h3>Доступные размеры по цветам</h3>{product.stock_details.colors.length ?
+    <ul className="stock-colors">{product.stock_details.colors.map(color=><li key={color.name}><strong>{color.name}</strong>
+      <span>{color.sizes===null ? "Не указано" : color.sizes.length ? color.sizes.join(" · ") : "Нет доступных размеров"}</span></li>)}</ul> : <p>Не указано</p>}</>;
+  return <><h3>В наличии на складе</h3>{stale && <p role="status">Не удалось обновить остатки. Показаны последние данные.</p>}
+    <ul className="stock-colors">{lines.map(line=><li key={line.color}><strong>{line.color}</strong><span>{line.detail}</span></li>)}</ul></>;
+}
+
+export function AvailabilityCatalog({ admin = false, sheet, stale }: { admin?: boolean; sheet?:BalanceSheet|null; stale?:boolean }) {
   const [products, setProducts] = useState<AvailabilityProduct[]>([]), [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [editor, setEditor] = useState<string | null>(null), [attempt, setAttempt] = useState(0);
+  const [target,setTarget]=useState("");
+  useEffect(()=>{
+    function locate() {
+      const id=/^#product-([a-f0-9-]{36})$/i.exec(window.location.hash)?.[1];
+      if (id) {setQuery(""); setTarget(id);}
+      else setTarget("");
+    }
+    locate();
+    window.addEventListener("hashchange",locate);
+    window.addEventListener("warehouse:open-product",locate);
+    return ()=>{
+      window.removeEventListener("hashchange",locate);
+      window.removeEventListener("warehouse:open-product",locate);
+    };
+  },[]);
+  useEffect(()=>{
+    if (!target || loading || error) return;
+    const card=document.getElementById("product-"+target);
+    if (!(card instanceof HTMLDetailsElement)) return;
+    const drawer=card.closest("details.availability-catalog-drawer");
+    if (drawer instanceof HTMLDetailsElement) drawer.open=true;
+    card.open=true;
+    card.querySelector("summary")?.focus({preventScroll:true});
+    card.scrollIntoView({block:"start"});
+    setTarget("");
+  },[target,loading,error,products]);
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError("");
     fetch("/api/availability", { cache: "no-store", signal: controller.signal }).then(async response => {
@@ -137,12 +190,15 @@ export function AvailabilityCatalog({ admin = false }: { admin?: boolean }) {
     {!error && <div className="stock-grid">{visible.map(product => {
       const photo = (index: number) => `/api/availability/${product.id}/gallery?index=${index}&v=${product.revision}`;
       const extra = (kind: "chart" | "model", index = 0) => `/api/availability/${product.id}/photo?kind=${kind}&index=${index}&v=${product.revision}`;
-      return <details className="card stock-card" key={product.id}><summary>{product.photo_count > 0 ? <img src={photo(0)} alt={product.name} loading="lazy" width={600} height={600} /> : <div className="size-photo-placeholder">Фото не добавлено</div>}<span><strong>{product.name}</strong>{!product.active && <small>Скрыт от сотрудников</small>}<small>Фото, описание и наличие · раскрыть</small></span></summary>
-        <div className="stock-content"><h3>Галерея товара</h3>{product.photo_count > 0 ? <div className="stock-gallery">{Array.from({ length: product.photo_count }, (_, i) => <ZoomImage key={i} src={photo(i)} alt={`${product.name}, фото ${i + 1}`} />)}</div> : <p>Фото не добавлено</p>}
-          <h3>Размерная сетка</h3>{product.stock_has_chart ? <><p className="size-hint">Нажмите, чтобы увеличить</p><ZoomImage src={extra("chart")} alt={`${product.name}, размерная сетка`} /></> : <p>Не указано</p>}
-          <h3>Фото на модели</h3>{product.stock_model_count ? <div className="stock-gallery">{Array.from({ length: product.stock_model_count }, (_, i) => <ZoomImage key={i} src={extra("model", i)} alt={`${product.name}, на модели ${i + 1}`} />)}</div> : <p>Не указано</p>}
-          <dl className="stock-description">{([["composition", "Состав"], ["material", "Материал"], ["stretch", "Растяжимость"]] as const).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{product.stock_details[key] || "Не указано"}</dd></div>)}</dl>
-          <h3>Доступные размеры по цветам</h3>{product.stock_details.colors.length ? <ul className="stock-colors">{product.stock_details.colors.map(color => <li key={color.name}><strong>{color.name}</strong><span>{color.sizes === null ? "Не указано" : color.sizes.length ? color.sizes.join(" · ") : "Нет доступных размеров"}</span></li>)}</ul> : <p>Не указано</p>}
+      return <details className="card stock-card" id={"product-"+product.id} key={product.id}><summary>{product.photo_count > 0 ? <img src={photo(0)} alt={product.name} loading="lazy" width={600} height={600} /> : <div className="size-photo-placeholder">Фото не добавлено</div>}<span><strong>{product.name}</strong>{!product.active && <small>Скрыт от сотрудников</small>}<small>Фото, описание и наличие · раскрыть</small></span></summary>
+        <div className="stock-content">
+          <div className="employee-links"><a href="#stock-table">↑ К таблице</a>
+            {admin && <a href={"/inventory/batches?q="+encodeURIComponent(labelProductName(product.name))}>Партии и печать QR</a>}</div>
+          <ProductStock product={product} sheet={sheet} stale={stale}/>
+          <h3>Галерея товара</h3>{product.photo_count > 0 ? <div className="stock-gallery">{Array.from({ length: product.photo_count }, (_, i) => <ZoomImage key={i} src={photo(i)} alt={`${product.name}, фото ${i + 1}`} />)}</div> : <p>Фото не добавлено</p>}
+          {product.stock_has_chart && <><h3>Размерная сетка</h3><p className="size-hint">Нажмите, чтобы увеличить</p><ZoomImage src={extra("chart")} alt={`${product.name}, размерная сетка`} /></>}
+          {product.stock_model_count>0 && <><h3>Фото на модели</h3><div className="stock-gallery">{Array.from({ length: product.stock_model_count }, (_, i) => <ZoomImage key={i} src={extra("model", i)} alt={`${product.name}, на модели ${i + 1}`} />)}</div></>}
+          <dl className="stock-description">{([["composition", "Состав"], ["material", "Материал"], ["stretch", "Растяжимость"]] as const).map(([key, label]) => product.stock_details[key] ? <div key={key}><dt>{label}</dt><dd>{product.stock_details[key]}</dd></div> : null)}</dl>
           {admin && (editor === product.id ? <AvailabilityEditor product={product} onClose={() => setEditor(null)} onSaved={saved => { setProducts(old => old.map(p => p.id === saved.id ? saved : p)); setEditor(null); setNotice(`«${saved.name}»: наличие сохранено.`); }} /> : <button className="secondary" type="button" disabled={editor !== null} onClick={() => { setNotice(""); setEditor(product.id); }}>Редактировать</button>)}
         </div></details>;
     })}</div>}

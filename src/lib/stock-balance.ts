@@ -69,7 +69,10 @@ export function buildBalanceSheet(products:StockProduct[], totals:StockTotal[]):
     }
     if (!colors.size) colors.set("", {name:"Не указан",listed:null,counts:new Map()});
     return Array.from(colors, ([color, variant]) => {
-      const applicable = new Set([...modelSizes, ...(variant.listed ?? []), ...variant.counts.keys()]);
+      // Fully counted colours can have a narrower size run than the model.
+      // Keep any separately counted sizes, including real zero balances.
+      const covered = variant.listed?.size && Array.from(variant.listed).every(s=>variant.counts.has(s));
+      const applicable = new Set([...(covered ? [] : modelSizes), ...(variant.listed ?? []), ...variant.counts.keys()]);
       for (const size of applicable) sizes.add(size);
       return {productId:product.id,variantColor:color ? variant.name : "",key:JSON.stringify([product.id,color]), model:product.name, applicable, ...variant};
     });

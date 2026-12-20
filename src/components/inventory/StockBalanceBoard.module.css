@@ -50,7 +50,9 @@
 .scroller tbody+tbody tr:first-child>*{border-top:1px solid #cfc6bf}
 .scroller th[scope=rowgroup]{background:#fffcf6;color:#352d31;text-transform:none;font-weight:700;max-width:220px;white-space:normal}
 .shade{text-align:left!important}
-.itemName{display:flex;gap:10px;align-items:center;text-align:left}
+.itemName{display:flex;gap:10px;align-items:center;text-align:left;text-decoration:none}
+.itemName b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c6b6b9}
+.itemName:is(:hover,:focus-visible) b{color:#70394d;text-decoration-color:currentColor}
 .itemName img{object-fit:cover;flex:none;border-radius:4px}
 .source{display:block;color:#71666b;font-size:.65rem;line-height:1.1;font-weight:400}
 .outside{background:#f1ede7}

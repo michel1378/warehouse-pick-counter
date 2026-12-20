@@ -12,4 +12,9 @@
 .stock-label>strong.scarf-model{text-align:center;font-size:8pt;line-height:1.04;max-height:6mm;overflow-wrap:anywhere}
 .stock-label>.scarf-model+small{font-size:8pt}
 .label-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) auto;gap:12px;align-items:end;justify-content:start}
+.label-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;max-width:680px;background:#e6f4ea;padding:14px;border-radius:12px}
+.label-filters label,.label-range label{min-width:0}
+.label-filters select{min-width:0;width:100%;text-overflow:ellipsis}
+.batch-summary summary{cursor:pointer;color:var(--green);font-weight:600}
+@media(max-width:600px){.label-filters{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.label-range{grid-template-columns:repeat(2,minmax(0,1fr))}.label-range button{grid-column:1/-1}}

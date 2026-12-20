@@ -56,4 +56,15 @@ assert.equal(hats.cells[accessories.scarves.colors.indexOf("Чёрный")],0);
 assert.equal(hats.cells[accessories.scarves.colors.indexOf("Серый")],"unknown");
 assert.equal(hats.cells[accessories.scarves.colors.indexOf("Белый")],null);
 assert.equal(accessories.rows.length,0);
+const limited=buildBalanceSheet([{
+  id:"p",name:"Тест",sizes:["M","L","XL"],stock_details:{colors:[
+    {name:"Белый",sizes:["M","XL"]}, {name:"Серый",sizes:["L"]}
+  ]}
+}],[
+  {product_id:"p",color:"белый",size:"M",available:2},
+  {product_id:"p",color:"белый",size:"XL",available:0},
+  {product_id:"p",color:"серый",size:"L",available:3}
+]);
+assert.deepEqual(limited.rows.find(r=>r.color==="Белый").cells.slice(1,4),[2,null,0]);
+assert.deepEqual(limited.rows.find(r=>r.color==="Серый").cells.slice(1,4),[null,3,null]);
 console.log("PASS separate clothing and scarf tables, all catalog models, numeric precedence, normalized colors and legacy sizes.");

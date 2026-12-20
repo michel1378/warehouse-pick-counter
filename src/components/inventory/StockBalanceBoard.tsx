@@ -3,6 +3,7 @@ import "@/app/warehouse-type.css";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AvailabilityCatalog } from "@/components/AvailabilityCatalog";
 import { BalanceEditor, type EditCell } from "./BalanceEditor";
 import type { MoveResult } from "@/lib/inventory";
 import { normalizeSize } from "@/lib/sizes";
@@ -31,7 +32,8 @@ function amount(cells:BalanceCell[]) {
 
 const swatches: Record<string,string> = {
   "белый":"#fff", "черный":"#25282b", "серый":"#95999d", "темно-серый":"#54575b",
-  "бежевый":"#d6bd98", "коричневый":"#845c43", "зеленый":"#647e60"
+  "бежевый":"#d6bd98", "коричневый":"#845c43", "зеленый":"#647e60",
+  "абрикосовый":"#f2d3ac", "светло-серый":"#cdd0d3", "светлый":"#ede6dc"
 };
 function ColorName({name}:{name:string}) {
   const shade=swatches[colorKey(name)];
@@ -43,7 +45,7 @@ function cellHint(cell:BalanceCell) {
   if(cell==="no") return "Нет по карточке, количество не пересчитано";
   return cell===null ? "Вне размерного ряда" : "Ещё не считали";
 }
-export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet|null;editable?:boolean}) {
+export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{initial:BalanceSheet|null;editable?:boolean;showCatalog?:boolean}) {
   const router=useRouter();
   const [editing,setEditing]=useState<EditCell|null>(null);
   const [saved,setSaved]=useState<MoveResult|null>(null);
@@ -124,8 +126,12 @@ export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet
   const unknown=filteredCells.filter(c=>typeof c!=="number").length;
   function reset() {setFilter("all");setSearch("");setSize("");setGroup("all");}
   function modelName(id:string,name:string) {
-    return <span className={styles.itemName}>{sheet?.photoRoutes?.[id] &&
-      <img src={sheet.photoRoutes[id]} alt="" loading="lazy" width={44} height={50}/>}<b>{labelProductName(name)}</b></span>;
+    const hash="#product-"+id;
+    return <a className={styles.itemName} href={(showCatalog ? "" : editable ? "/admin/availability" : "/availability")+hash}
+      onClick={e=>{if(showCatalog && window.location.hash===hash && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault(); window.dispatchEvent(new Event("warehouse:open-product"));
+      }}} title="Открыть карточку товара">{sheet?.photoRoutes?.[id] &&
+      <img src={sheet.photoRoutes[id]} alt="" loading="lazy" width={44} height={50}/>}<b>{labelProductName(name)}</b></a>;
   }
   function open(cell:EditCell) {setSaved(null);setEditing(cell);}
   function renderCell(c:BalanceCell,target:EditCell,model:string) {
@@ -156,7 +162,7 @@ export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet
           <td className={styles.total}>{total ?? "–"}</td></tr>;
       })}</tbody>)}</table></div>;
   }
-  return <section className={styles.board} aria-label="Таблица наличия">
+  return <><section className={styles.board} aria-label="Таблица наличия" id="stock-table">
     <div className={styles.toolbar}><div><h2>Остатки на складе</h2><p>{editable ? "Нажмите на количество или прочерк, чтобы внести результат пересчёта." : "Найдите модель и цвет, затем посмотрите количество в столбце нужного размера."}</p></div>
       {sheet && <div className={styles.summary}><small>Учтено в выборке</small><strong>{counted===null ? "Нет пересчёта" : counted.toLocaleString("ru")+" шт."}</strong>
       {unknown>0 && <small>Вариантов без пересчёта: {unknown}</small>}</div>}</div>
@@ -195,5 +201,8 @@ export function StockBalanceBoard({initial,editable=false}:{initial:BalanceSheet
       </section>}
       {editable && editing && <BalanceEditor cell={editing} sheet={sheet} onClose={()=>setEditing(null)} onSaved={confirmed} onConflict={()=>refresh.current()}/>}
     </>}
-  </section>;
+  </section>
+  {showCatalog && <details className="availability-catalog-drawer"><summary>Карточки товаров{editable ? " и редактирование" : " и фотографии"}</summary>
+    <AvailabilityCatalog admin={editable} sheet={sheet} stale={Boolean(error)}/>
+  </details>}</>;
 }
