@@ -4,7 +4,7 @@ import type { AvailabilityProduct, AvailabilityDetails, AvailabilityImage } from
 import { preparePhoto } from "@/lib/prepare-photo";
 import { normalizeSize } from "@/lib/sizes";
 import type { BalanceSheet } from "@/lib/stock-balance";
-import { labelProductName } from "@/lib/stock-label";
+import { labelProductName, sizeWithNumber } from "@/lib/stock-label";
 
 function ZoomImage({ src, alt }: { src: string; alt: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -103,7 +103,7 @@ function AvailabilityForm({ product, onSaved, onClose }: { product: Availability
         const change = (patch: Partial<typeof color>) => setDetails({ ...details, colors: details.colors.map((c, j) => j === i ? { ...c, ...patch } : c) });
         return <div className="stock-color-editor" key={i}><label>Название цвета<input maxLength={80} value={color.name} onChange={e => change({ name: e.target.value })} /></label>
           <label className="stock-check"><input type="checkbox" checked={color.sizes === null} onChange={e => change({ sizes: e.target.checked ? null : [] })} />Наличие не указано</label>
-          <div className="stock-size-options">{[...new Set([...sizes, ...(color.sizes ?? [])])].map(size => <label className="stock-check" key={size}><input type="checkbox" disabled={color.sizes === null} checked={color.sizes?.includes(size) ?? false} onChange={e => change({ sizes: e.target.checked ? [...(color.sizes ?? []), size] : color.sizes?.filter(s => s !== size) ?? [] })} />{size}{!sizes.includes(size) ? " (удалён из размерного ряда — снимите выбор)" : ""}</label>)}</div>
+          <div className="stock-size-options">{[...new Set([...sizes, ...(color.sizes ?? [])])].map(size => <label className="stock-check" key={size}><input type="checkbox" disabled={color.sizes === null} checked={color.sizes?.includes(size) ?? false} onChange={e => change({ sizes: e.target.checked ? [...(color.sizes ?? []), size] : color.sizes?.filter(s => s !== size) ?? [] })} />{sizeWithNumber(size)}{!sizes.includes(size) ? " (удалён из размерного ряда — снимите выбор)" : ""}</label>)}</div>
           <button type="button" className="secondary" onClick={() => { setDirty(true); setDetails({ ...details, colors: details.colors.filter((_, j) => i !== j) }); }}>Удалить цвет</button></div>;
       })}
       <button type="button" className="secondary" disabled={details.colors.length >= 50} onClick={() => { setDirty(true); setDetails({ ...details, colors: [...details.colors, { name: "", sizes: null }] }); }}>Добавить цвет</button>
@@ -128,8 +128,8 @@ function ProductStock({product,sheet,stale}:{product:AvailabilityProduct;sheet?:
   } else if (sheet && rows.some(r=>r.counted!==null)) {
     for (const row of rows) {
       const available=row.cells.flatMap((v,i)=>{
-        if (typeof v==="number" && v>0) return [sheet.sizes[i]+" × "+v];
-        if (v==="yes") return [sheet.sizes[i]+" (по карточке)"];
+        if (typeof v==="number" && v>0) return [sizeWithNumber(sheet.sizes[i])+" × "+v];
+        if (v==="yes") return [sizeWithNumber(sheet.sizes[i])+" (по карточке)"];
         return [];
       });
       lines.push({color:row.color,detail:available.join(" · ") || (row.counted===null ? "Нет пересчёта" : "Нет в наличии")});
@@ -137,7 +137,7 @@ function ProductStock({product,sheet,stale}:{product:AvailabilityProduct;sheet?:
   }
   if (!lines.length) return <><h3>Доступные размеры по цветам</h3>{product.stock_details.colors.length ?
     <ul className="stock-colors">{product.stock_details.colors.map(color=><li key={color.name}><strong>{color.name}</strong>
-      <span>{color.sizes===null ? "Не указано" : color.sizes.length ? color.sizes.join(" · ") : "Нет доступных размеров"}</span></li>)}</ul> : <p>Не указано</p>}</>;
+      <span>{color.sizes===null ? "Не указано" : color.sizes.length ? color.sizes.map(sizeWithNumber).join(" · ") : "Нет доступных размеров"}</span></li>)}</ul> : <p>Не указано</p>}</>;
   return <><h3>В наличии на складе</h3>{stale && <p role="status">Не удалось обновить остатки. Показаны последние данные.</p>}
     <ul className="stock-colors">{lines.map(line=><li key={line.color}><strong>{line.color}</strong><span>{line.detail}</span></li>)}</ul></>;
 }

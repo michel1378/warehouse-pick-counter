@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { LabelBatch } from "@/lib/label-batches";
-import { labelSizeNumber, scarfLabelName } from "@/lib/stock-label";
+import { labelSizeNumber, scarfLabelName, sizeWithNumber } from "@/lib/stock-label";
 import { variantName } from "./BatchList";
 
 export type Label = { code:string; product:string; color:string; size:string | null; image:string };
@@ -59,7 +59,7 @@ export function Labels({labels,sample,page,batch,total,info}:{info:LabelBatch|nu
         </select></label>}
         {sizes.size>0 && <label>Размер<select value={size} onChange={e=>{setSize(e.target.value);setRange(null);}}>
           <option value="">Все размеры ({matching.length})</option>
-          {Array.from(sizes,([value,count])=><option key={value} value={value}>{value} · {count} шт.</option>)}
+          {Array.from(sizes,([value,count])=><option key={value} value={value}>{sizeWithNumber(value)} · {count} шт.</option>)}
         </select></label>}
       </div>}
       {!sample && <p role="status">{variant || size ? "В выборке" : total>1000 ? "На этой странице" : "В партии"} {filtered.length} этикеток.

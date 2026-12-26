@@ -7,6 +7,12 @@ export function labelSizeNumber(size: string): number | null {
   return index < 0 ? null : index + 1;
 }
 
+// For staff-facing text only. Forms submit the original value and stickers use labelSizeNumber.
+export function sizeWithNumber(size: string): string {
+  const number = labelSizeNumber(size);
+  return number === null ? size : `${size} (${number})`;
+}
+
 // Older catalog names can end with an availability note intended for staff.
 export function labelProductName(name: string): string {
   return name.replace(/\s+(?:[-–—]\s*)?(?:остал(?:ись|ось|ся|ась)\s+от\s+.+|(?:[2-5]?XL|X{2,5}L|[SML])\s+нет(?:[\s,.!].*)?)$/iu, "").trim();

@@ -7,7 +7,7 @@ import { AvailabilityCatalog } from "@/components/AvailabilityCatalog";
 import { BalanceEditor, type EditCell } from "./BalanceEditor";
 import type { MoveResult } from "@/lib/inventory";
 import { normalizeSize } from "@/lib/sizes";
-import { labelProductName, labelSizeNumber } from "@/lib/stock-label";
+import { labelProductName, sizeWithNumber } from "@/lib/stock-label";
 import { colorKey, type BalanceCell, type BalanceRow, type BalanceSheet } from "@/lib/stock-balance";
 import styles from "./StockBalanceBoard.module.css";
 
@@ -139,7 +139,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
     const classes=typeof c==="number" ? c>0 ? styles.positive : styles.zero : c==="yes" ? styles.yes : styles.muted;
     return <td key={target.scarf ? target.color : target.size} className={classes} title={cellHint(c)}>{editable ?
       <button type="button" className={styles.cell} onClick={()=>open(target)}
-        aria-label={`Изменить остаток: ${model}, ${target.color || "выбрать цвет"}${target.scarf ? "" : ", "+target.size}`}>{cellText(c)}</button> : cellText(c)}</td>;
+        aria-label={`Изменить остаток: ${model}, ${target.color || "выбрать цвет"}${target.scarf ? "" : ", "+sizeWithNumber(target.size)}`}>{cellText(c)}</button> : cellText(c)}</td>;
   }
   function added(scarf:boolean) {
     const first=scarf ? sheet?.scarves.rows[0] : sheet?.rows[0];
@@ -152,8 +152,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
   function clothingTable(groups:typeof clothingGroups, shared:boolean) {
     const cols=columns.filter(c=>groups.some(([,rows])=>rows.some(r=>matches(r.cells[c.i],filter))));
     return <div className={styles.scroller} tabIndex={0} role="region" aria-label={shared ? "Сравнение моделей" : groups[0][1][0].model}><table>
-      <thead><tr>{shared && <th scope="col">Модель</th>}<th scope="col">Цвет</th>{cols.map(c=><th key={c.name} scope="col">{c.name}
-        {labelSizeNumber(c.name)!==null && <small className={styles.labelNumber}>№ {labelSizeNumber(c.name)}</small>}</th>)}<th scope="col">Учтено</th></tr></thead>
+      <thead><tr>{shared && <th scope="col">Модель</th>}<th scope="col">Цвет</th>{cols.map(c=><th key={c.name} scope="col">{sizeWithNumber(c.name)}</th>)}<th scope="col">Учтено</th></tr></thead>
       {groups.map(([id,rows])=><tbody key={id}>{rows.map((row,index)=>{
         const total=amount(cols.map(c=>row.cells[c.i]).filter(v=>matches(v,filter)));
         return <tr key={row.key}>{shared && index===0 && <th className={styles.modelColumn} scope="rowgroup" rowSpan={rows.length}>{modelName(id,row.model)}</th>}
@@ -170,7 +169,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       {([["all","Всё"],["clothing","Одежда"],["accessories","Шарфы и шапки"]] as const).map(([key,title])=>
         <button type="button" key={key} aria-pressed={group===key} onClick={()=>{setGroup(key);if(key!=="clothing") setSize("");}}>{title}</button>)}</div></div>
     <div className={styles.tools}><label className={styles.search}>Поиск по товару<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Например, альпака XL"/></label>
-      {group!=="accessories" && <label>Размер<select aria-label="Размер" value={size} onChange={e=>{setSize(e.target.value);if(e.target.value) setGroup("clothing");}}><option value="">Все размеры</option>{sheet?.sizes.map(s=><option key={s}>{s}</option>)}</select></label>}
+      {group!=="accessories" && <label>Размер<select aria-label="Размер" value={size} onChange={e=>{setSize(e.target.value);if(e.target.value) setGroup("clothing");}}><option value="">Все размеры</option>{sheet?.sizes.map(s=><option key={s} value={s}>{sizeWithNumber(s)}</option>)}</select></label>}
       <label>Остаток<select aria-label="Остаток" value={filter} onChange={e=>setFilter(e.target.value as StockFilter)}><option value="all">Любой остаток</option><option value="positive">Есть на полке</option><option value="empty">На полке пусто</option><option value="uncounted">Ещё не считали</option></select></label>
       {(search || size || filter!=="all" || group!=="all") && <button type="button" onClick={reset}>Сбросить</button>}</div>
     {error && <div role="alert" className={styles.warning}>{error} <button type="button" className="secondary" onClick={()=>refresh.current()}>Обновить</button></div>}
@@ -178,7 +177,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       <div className={styles.key}><span>Количество указано в штуках</span><span><b>0</b> на полке пусто</span><span><b>–</b> ещё не считали</span></div>
       {saved && <p role="status" className={styles.saved}>Сохранено · {saved.details} · {saved.before ?? "н/д"} → {saved.after} шт. {Boolean(saved.voided) && `Погашено QR: ${saved.voided}. `}{Boolean(saved.unidentified) && `Без номера: ${saved.unidentified}. `}{saved.labels>0 && <Link href={"/inventory/labels/"+saved.id}>Напечатать новые QR ({saved.labels})</Link>}</p>}
       {showClothes && <section aria-label="Одежда по размерам" className={styles.section}>
-        <div className={styles.categoryHeading}><div><h2>Одежда по размерам</h2><p>Под размером указан номер на этикетке.</p></div>{editable &&
+        <div className={styles.categoryHeading}><div><h2>Одежда по размерам</h2><p>В скобках указан номер на этикетке.</p></div>{editable &&
           <button type="button" className="secondary" disabled={!sheet.rows.length} onClick={()=>added(false)}>Добавить цвет одежды</button>}</div>
         {clothingGroups.length>0 ? <><div className={styles.wide}>{clothingTable(clothingGroups,true)}</div>
           <div className={styles.compact}>{clothingGroups.map(entry=><article key={entry[0]} className={styles.model}><h3>{modelName(entry[0],entry[1][0].model)}</h3>

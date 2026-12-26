@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveStockCount } from "@/app/availability/adjust";
 import { stockCode, uniqueUnitCodes, type MoveResult } from "@/lib/inventory";
 import { colorKey, variantKey, type BalanceSheet } from "@/lib/stock-balance";
+import { sizeWithNumber } from "@/lib/stock-label";
 import styles from "./StockBalanceBoard.module.css";
 
 export type EditCell = {scarf:boolean;productId:string;color:string;size:string;expected:number|null;add?:boolean};
@@ -59,7 +60,7 @@ export function BalanceEditor({cell,sheet,onClose,onSaved,onConflict}:{cell:Edit
         {[...models].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <label>Цвет<input required autoFocus={!fixed} readOnly={fixed && !renameAllowed} maxLength={80} value={color} onChange={e=>setColor(e.target.value)}/></label>
       {renameAllowed && color.trim()!==cell.color && <small>Цвет изменится у всех вещей этой модели с пометкой «{cell.color}». Их QR сохранятся.</small>}
-      {!cell.scarf && <label>Размер{cell.add ? <select value={size} onChange={e=>setSize(e.target.value)}>{sheet.sizes.map(s=><option key={s}>{s}</option>)}</select> : <input readOnly value={size}/>}</label>}
+      {!cell.scarf && <label>Размер{cell.add ? <select value={size} onChange={e=>setSize(e.target.value)}>{sheet.sizes.map(s=><option key={s} value={s}>{sizeWithNumber(s)}</option>)}</select> : <input readOnly value={sizeWithNumber(size)}/>}</label>}
       <label>Фактический остаток, шт.<input required type="number" autoFocus={fixed} min="0" max="100000" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
       {validCount && <div className={styles.preview} aria-live="polite">
         <strong>{cell.expected===null ? "Первый пересчёт" : "Было "+cell.expected+" шт."} · Будет {counted} шт.</strong>

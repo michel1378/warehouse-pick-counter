@@ -6,8 +6,12 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 
 const {buildBalanceSheet} = require("../src/lib/stock-balance.ts");
-const {labelSizeNumber,labelProductName,scarfLabelName} = require("../src/lib/stock-label.ts");
+const {labelSizeNumber,labelProductName,scarfLabelName,sizeWithNumber} = require("../src/lib/stock-label.ts");
 assert.deepEqual(["S","M","L","XL","2XL","3XL","4XL","5XL"].map(labelSizeNumber),[1,2,3,4,5,6,7,8]);
+assert.deepEqual(["S","M","L","XL","2XL","3XL","4XL","5XL"].map(sizeWithNumber),
+  ["S (1)","M (2)","L (3)","XL (4)","2XL (5)","3XL (6)","4XL (7)","5XL (8)"]);
+assert.deepEqual(["M","XXL","XXXXXL","XS","48","1",""].map(sizeWithNumber),
+  ["M (2)","XXL (5)","XXXXXL (8)","XS","48","1",""]);
 assert.equal(labelSizeNumber(" xxxxXL "),8);
 assert.equal(labelSizeNumber("ОТ"),null);
 assert.equal(labelProductName("Рубашка (в полоску) - ОСТАЛИСЬ ОТ L РАЗМЕРА"),"Рубашка (в полоску)");

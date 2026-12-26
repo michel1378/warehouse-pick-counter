@@ -7,6 +7,7 @@ import { normalizeUnitCode, sampleUnitCode, stockCode, uniqueUnitCodes, type Mov
 import { blankLine, type DraftLine } from "./dictation";
 import { StockBalanceBoard } from "./StockBalanceBoard";
 import { buildBalanceSheet } from "@/lib/stock-balance";
+import { clothingSizes, sizeWithNumber } from "@/lib/stock-label";
 import type { LabelBatch } from "@/lib/label-batches";
 import { BatchList } from "./BatchList";
 import { VoiceDraft } from "./VoiceDraft";
@@ -15,10 +16,30 @@ const titles = {receive:"Приёмка",pick:"Сборка",return:"Возвр�
 type Mode = keyof typeof titles;
 type History = {id:string; kind:Mode | "adjust"; actor_name:string; time:string; result:MoveResult};
 type Pending = Movement;
+function SizeField({sizes,value,onChange}:{sizes?:string[];value:string;onChange:(size:string)=>void}) {
+  // An empty size run allows free entry. Keep it available alongside the standard choices.
+  const flexible = sizes?.length===0;
+  const options = flexible ? clothingSizes : sizes ?? [];
+  const [manual,setManual] = useState(false);
+  const custom = flexible && (manual || (value!=="" && !options.includes(value)));
+  return <div>
+    <label>Размер<select required disabled={!sizes} value={custom ? "other" : options.includes(value) ? value : ""} onChange={event=>{
+      const next = event.target.value;
+      const other = flexible && next==="other";
+      setManual(other);
+      onChange(other ? "" : next);
+    }}>
+      <option value="">Выберите</option>
+      {options.map(s=><option key={s} value={s}>{sizeWithNumber(s)}</option>)}
+      {flexible && <option value="other">Другой размер</option>}
+    </select></label>
+    {custom && <label>Свой размер<input required maxLength={16} value={value}
+      onChange={event=>onChange(event.target.value.toUpperCase())}/></label>}
+  </div>;
+}
 function LineFields({line,products,update,returns}:{line:DraftLine;products:StockProduct[];update:(p:Partial<DraftLine>)=>void;returns:boolean}) {
   const product=products.find(p=>p.id===line.product);
   const colors=product?.stock_details.colors ?? [];
-  const sizes=product?.sizes ?? [];
   return <div className="stock-row">{line.heard && <small>Распознано «{line.heard}»</small>}
     <div className="stock-fields">
       <label>Модель<select required value={line.product} onChange={e=>{
@@ -30,9 +51,8 @@ function LineFields({line,products,update,returns}:{line:DraftLine;products:Stoc
       <label>Цвет{colors.length ? <select required value={line.color} onChange={e=>update({color:e.target.value})}><option value="">Выберите цвет</option>
         {colors.map(c=><option key={c.name}>{c.name}</option>)}</select> :
         <input required maxLength={80} value={line.color} placeholder="Например, серый" onChange={e=>update({color:e.target.value})}/>}</label>
-      {!product?.stock_by_color && <label>Размер{sizes.length ? <select required value={line.size} onChange={e=>update({size:e.target.value})}><option value="">Выберите</option>
-        {sizes.map(s=><option key={s}>{s}</option>)}</select> :
-        <input required value={line.size} maxLength={16} onChange={e=>update({size:e.target.value.toUpperCase()})}/>}</label>}
+      {!product?.stock_by_color && <SizeField key={line.product} sizes={product?.sizes}
+        value={line.size} onChange={size=>update({size})}/>}
       <label>Штук<input required type="number" min={1} max={1000} value={line.quantity || ""} onChange={e=>update({quantity:Number(e.target.value)})}/></label>
     </div>
     {returns && <label>Сохранившиеся QR ({line.codes.length} из {line.quantity})<textarea aria-label="Сохранившиеся QR" rows={2}

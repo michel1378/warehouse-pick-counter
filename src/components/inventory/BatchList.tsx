@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { LabelBatch, BatchLine } from "@/lib/label-batches";
+import { sizeWithNumber } from "@/lib/stock-label";
 
 const kinds = {receive:"Приёмка",adjust:"Пересчёт",return_list:"Возврат без этикеток"};
-export const variantName=(line:BatchLine)=>[line.model,line.color,line.size].filter(Boolean).join(" · ");
+export const variantName=(line:BatchLine)=>[line.model,line.color,line.size && sizeWithNumber(line.size)].filter(Boolean).join(" · ");
 export function BatchList({batches}:{batches:LabelBatch[]}) {
   return <ul className="batch-list">{batches.map(b=>{
     const [first,...rest]=b.batch_manifest;

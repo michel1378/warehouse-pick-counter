@@ -10,7 +10,7 @@
 .scroller{overflow:auto;max-width:100%}.scroller table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}.scroller th,.scroller td{padding:5px 6px;text-align:center;white-space:nowrap;letter-spacing:normal}
 .scroller thead th{color:#394e41;background:#f8faf8;font-size:.81rem;text-transform:none}.scroller th:first-child{text-align:left;position:sticky;left:0;z-index:1;padding-left:13px;border-right:1px solid #e8ede8}
 .scroller th[scope=row]{background:white;font-weight:600;font-size:.87rem;text-transform:none}.scroller tbody tr:last-child th{border-bottom:0}
-.scroller td:last-child,.scroller th:last-child{border-left:1px solid #e8ede8}.labelNumber{display:block;color:#65796c;font-size:.69rem;line-height:1.2;font-weight:500;white-space:nowrap}
+.scroller td:last-child,.scroller th:last-child{border-left:1px solid #e8ede8}
 .colorName{display:inline-flex;align-items:center;gap:7px}.colorName i{display:inline-block;width:12px;height:12px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}
 .positive,.total{font-weight:750}.positive{color:#077441}.yes,.muted{color:#617168}.zero{color:#865225}.cell{color:inherit;font:inherit;background:transparent;min-width:34px;border:1px solid transparent;border-radius:5px;padding:5px;cursor:pointer}
 .cell:hover,.cell:focus-visible,.chip:is(button):hover{color:var(--green);border-color:var(--green);background:var(--green-light)}

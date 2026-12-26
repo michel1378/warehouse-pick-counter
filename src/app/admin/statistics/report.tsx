@@ -1,4 +1,5 @@
 "use client";
+import { sizeWithNumber } from "@/lib/stock-label";
 import Link from "next/link";
 import { normalizeSize } from "@/lib/sizes";
 import { useRouter } from "next/navigation";
@@ -100,7 +101,7 @@ export function SalesReport({report,from,to,zone}:{report:StockReport|null;from:
               <strong aria-label={"Возвраты "+g.returned}>{num.format(g.returned)}</strong></>;
             return g.sizes.length ? <details className={styles.group} key={g.id}><summary>{label}</summary>
               <table className={styles.sizes}><thead><tr><th>Размер</th><th>Собрано, шт.</th><th>Возвраты, шт.</th></tr></thead><tbody>
-              {g.sizes.map(v=><tr key={v.size}><th scope="row">{v.size}</th><td>{v.picked}</td><td>{v.returned}</td></tr>)}</tbody></table>
+              {g.sizes.map(v=><tr key={v.size}><th scope="row">{sizeWithNumber(v.size)}</th><td>{v.picked}</td><td>{v.returned}</td></tr>)}</tbody></table>
             </details> : <div key={g.id} className={styles.plain}>{label}</div>;
           })}</> : <p className={styles.empty}>{words.length ? "По этому запросу ничего не найдено." : "За этот период сборок и возвратов по товарам пока нет."}</p>}
       </section>

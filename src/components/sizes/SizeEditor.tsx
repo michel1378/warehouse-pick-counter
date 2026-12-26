@@ -1,4 +1,5 @@
 "use client";
+import { sizeWithNumber } from "@/lib/stock-label";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FITS, FIT_LABELS, normalizeSize, parseExampleRows, type Fit, type SizeExample } from "@/lib/sizes";
 import type { CatalogSizeProduct as SizeProduct } from "@/lib/catalog-visibility";
@@ -115,7 +116,7 @@ export function SizeEditor({ product, onSaved, onClose }: {
           <td><input aria-label={`Рост, строка ${i + 1}`} type="number" min="100" max="230" step="0.5" value={row.height} onChange={e => updateRow(i, { height: e.target.value })} /></td>
           <td><input aria-label={`Вес, строка ${i + 1}`} type="number" min="25" max="250" step="0.5" value={row.weight} onChange={e => updateRow(i, { weight: e.target.value })} /></td>
           <td><select aria-label={`Посадка, строка ${i + 1}`} value={row.fit} onChange={e => updateRow(i, { fit: e.target.value as Fit })}>{FITS.map(f => <option key={f} value={f}>{FIT_LABELS[f]}</option>)}</select></td>
-          <td><select aria-label={`Размер на бирке, строка ${i + 1}`} value={row.size} onChange={e => updateRow(i, { size: e.target.value })}><option value="">Выбрать</option>{row.size && !sizes.includes(row.size) && <option value={row.size}>{row.size} — отсутствует</option>}{[...new Set(sizes)].map(s => <option key={s}>{s}</option>)}</select></td>
+          <td><select aria-label={`Размер на бирке, строка ${i + 1}`} value={row.size} onChange={e => updateRow(i, { size: e.target.value })}><option value="">Выбрать</option>{row.size && !sizes.includes(row.size) && <option value={row.size}>{sizeWithNumber(row.size)} – отсутствует</option>}{[...new Set(sizes)].map(s => <option key={s} value={s}>{sizeWithNumber(s)}</option>)}</select></td>
           {colorRequired && <td><select aria-label={`Цвет, строка ${i + 1}`} value={row.colorId ?? ""} onChange={e => updateRow(i, { colorId: e.target.value || undefined })}><option value="">Не указан</option>{variants.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></td>}
           <td><button type="button" className="danger" aria-label={`Удалить строку ${i + 1}`} onClick={() => { setRows(old => old.filter((_, j) => j !== i)); setDirty(true); }}>×</button></td>
         </tr>)}

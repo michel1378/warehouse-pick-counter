@@ -1,4 +1,5 @@
 "use client";
+import { sizeWithNumber } from "@/lib/stock-label";
 import { useEffect, useState } from "react";
 import { BODY_FITS, LENGTH_FITS, type FitPerson, type FittingInput, type FittingRecord } from "@/lib/size-fittings";
 import { getSizeVariants, isPantsProduct } from "@/lib/detailed-sizes";
@@ -59,7 +60,7 @@ export function FittingEditor({ product, sizes, rows, onChange, onPeople }: {
       return <fieldset className="fit-observation" key={row.id}><legend>Примерка {index + 1}</legend>
         <div className="fit-fields">
           <label>Человек<select value={row.personId} required onChange={e => update(index, { personId: e.target.value, refreshMeasurements: true })}><option value="">Выберите</option>{people.map(p => <option key={p.id} value={p.id}>{p.slot}. {p.label}{p.height === null ? " — сначала заполните профиль" : ` · ${p.height}/${p.weight}`}</option>)}</select></label>
-          <label>Размер на бирке<select value={row.size} required onChange={e => update(index, { size: e.target.value })}><option value="">Выберите</option>{row.size && !sizes.includes(row.size) && <option value={row.size}>{row.size} — нет в ряду</option>}{sizes.map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Размер на бирке<select value={row.size} required onChange={e => update(index, { size: e.target.value })}><option value="">Выберите</option>{row.size && !sizes.includes(row.size) && <option value={row.size}>{sizeWithNumber(row.size)} – нет в ряду</option>}{sizes.map(s => <option key={s} value={s}>{sizeWithNumber(s)}</option>)}</select></label>
           {!(colors.length === 1 && colors[0].id === "all") && <label>Цвет<select value={row.colorId} required onChange={e => update(index, { colorId: e.target.value })}>{colors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
           <label>Как сидит по объёму<select value={row.fit} required onChange={e => update(index, { fit: e.target.value })}><option value="">Выберите</option>{Object.entries(BODY_FITS).map(([v, title]) => <option key={v} value={v}>{title}</option>)}</select></label>
           <label>Длина вещи<select value={row.length} required onChange={e => update(index, { length: e.target.value })}><option value="">Выберите</option>{Object.entries(LENGTH_FITS).map(([v, title]) => <option key={v} value={v}>{title}</option>)}</select></label>
