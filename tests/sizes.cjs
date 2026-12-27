@@ -12,7 +12,7 @@ function load(relative) {
   const original = mod.require.bind(mod);
   mod.require = name => name.startsWith('@/') ? load('src/' + name.slice(2) + '.ts')
     : name.startsWith('.') ? load(path.resolve(path.dirname(filename), name + '.ts')) : original(name);
-  mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename);
+  mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { fileName: filename, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
   return mod.exports;
 }
 const { recommendSize, evaluateSizeExamples, normalizeSize, parseExampleRows, findSizeConflicts } = load('src/lib/sizes.ts');
@@ -74,15 +74,26 @@ test('Russian warnings remain readable',()=> {
   assert.match(result.message,/Мало примеров/);
   assert.ok(!/\?{3}/.test(result.message));
 });
+test('Recommended sizes show the sticker number first and keep unnumbered sizes intact',()=> {
+  const { RecommendedSize } = load('src/components/sizes/RecommendedSize.tsx');
+  const render = size => require('react-dom/server').renderToStaticMarkup(RecommendedSize({ size }));
+  for (const [i, size] of ['S','M','L','XL','2XL','3XL','4XL','5XL'].entries()) {
+    const text = render(size).replace(/<[^>]+>/g, '');
+    assert.equal(text, `Номер на этикетке ${i+1}, размер ${size}`);
+  }
+  assert.equal(render('Единый'), '<strong>Единый</strong>');
+});
 test('Picker renders preliminary label and readable held-out explanation',()=> {
   const filename=path.resolve('src/components/sizes/SizePicker.tsx');
   const picker=new Module(filename,module); picker.filename=filename; picker.paths=module.paths;
   const original=picker.require.bind(picker); let state=0;
   picker.require=name=>name==='react' ? {...require('react'),useState:()=>[['176','71','regular'][state++],()=>{}],useMemo:fn=>fn()}
-    : name==='@/lib/sizes' ? load('src/lib/sizes.ts') : original(name);
+    : name==='@/lib/sizes' ? load('src/lib/sizes.ts')
+    : name==='./RecommendedSize' ? load('src/components/sizes/RecommendedSize.tsx') : original(name);
   picker._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,filename);
   const html=require('react-dom/server').renderToStaticMarkup(picker.exports.SizePicker({product:{id:'test',sizes:['L'],examples:[row(175,70,'L')]}}));
-  assert.match(html,/>Предварительно<\/span><strong>L<\/strong>/);
+  assert.match(html,/>Предварительно<\/span><strong class="size-with-label">/);
+  assert.match(html.replace(/<[^>]+>/g, ''),/Номер на этикетке 3, размер L/);
   assert.match(html,/size-answer preliminary uncertain/);
   assert.match(html,/Рекомендация по примерам владельца\. Размер не подтверждён\./);
   assert.match(html,/Мало близких примеров/);

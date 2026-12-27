@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { FITS, FIT_LABELS, recommendSize, evaluateSizeExamples, type Fit, type SizeProduct } from "@/lib/sizes";
+import { RecommendedSize } from "./RecommendedSize";
 
 export function SizePicker({ product }: { product: SizeProduct }) {
   const [height, setHeight] = useState("");
@@ -24,7 +25,10 @@ export function SizePicker({ product }: { product: SizeProduct }) {
     </label>)}</fieldset>
     <div aria-live="polite" aria-atomic="true" className={`size-answer ${result?.size ? result.kind === "exact" ? "ready" : `preliminary ${result.kind}` : ""}`}>
       {!result ? <p>Введите рост и вес — размер появится автоматически.</p> : <>
-        {result.size ? <><span className="size-answer-label">{result.kind === "exact" ? "Размер по примеру владельца" : "Предварительно"}</span><strong>{result.size}</strong></> : <b>Нужно уточнение</b>}
+        {result.size ? <>
+          <span className="size-answer-label">{result.kind === "exact" ? "Размер по примеру владельца" : "Предварительно"}</span>
+          <RecommendedSize size={result.size} />
+        </> : <b>Нужно уточнение</b>}
         {result.size && result.kind !== "exact" ? <>
           <p>Рекомендация по примерам владельца. Размер не подтверждён.</p>
           {!!result.warnings.length && <p>{result.warnings.map(w => warningLabels[w]).join("; ")}. Уточните у владельца.</p>}

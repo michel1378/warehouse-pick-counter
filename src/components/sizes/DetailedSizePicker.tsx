@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { isPantsProduct, recommendAllColors } from "@/lib/detailed-sizes";
 import type { DetailedFit, DetailedSizeProduct, GarmentMeasures } from "@/lib/detailed-size-types";
+import { RecommendedSize } from "./RecommendedSize";
 
 const fits: { id: DetailedFit; label: string }[] = [
   { id: "closer", label: "В облипку" },
@@ -51,7 +52,11 @@ export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }
     </label>)}</fieldset>
     <div className="size-color-results" aria-live="polite" aria-atomic="true">
       {results?.map(result => <section key={result.colorId} className={`size-color-answer ${result.requiresCheck ? "needs-check" : ""}`}>
-        <div className="size-color-answer-heading"><h3>{result.colorName}</h3><strong>{result.size ?? (result.basis === "incompatible" ? "Нет размера" : "Проверить мерки")}</strong></div>
+        <div className="size-color-answer-heading">
+          <h3>{result.colorName}</h3>
+          {result.size ? <RecommendedSize size={result.size} /> :
+            <strong>{result.basis === "incompatible" ? "Нет размера" : "Проверить мерки"}</strong>}
+        </div>
         <p>{result.message}</p>
         {!!result.checks.length && <ul>{result.checks.map(check => <li key={check}>{check}</li>)}</ul>}
       </section>)}
