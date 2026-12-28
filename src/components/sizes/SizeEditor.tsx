@@ -102,7 +102,7 @@ export function SizeEditor({ product, onSaved, onClose }: {
         }} /></label><p className="size-hint">{photoBusy ? "Обрабатываем фото…" : photos.length ? `${photos.length} фото выбрано. Новые фото заменят галерею.` : product ? `Сейчас сохранено фото: ${product.photo_count}. Новые фото заменят галерею.` : "Можно выбрать несколько фото — например, по одному на каждый цвет."}</p>
       </div><div className="size-fields">
         <label>Название вещи<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="Лонгслив Alpaca" /></label>
-        <label>Подпись под названием<input maxLength={200} list="size-notes" value={note} onChange={e => setNote(e.target.value)} /></label>
+        <label>Заметка о посадке<input maxLength={200} list="size-notes" value={note} onChange={e => setNote(e.target.value)} /></label>
         <datalist id="size-notes"><option value="Не маломерит" /><option value="Маломерит на размер" /><option value="Маломерит на два размера" /></datalist>
         <label>Какие размеры привозим — от меньшего к большему<input required={active} value={sizeText} onChange={e => setSizeText(e.target.value)} placeholder="S, M, L, XL, 2XL, 3XL" /></label>
         <p className="size-hint">Именно маркировка на бирке. Подпись о маломерности не прибавляет размер повторно.</p>
