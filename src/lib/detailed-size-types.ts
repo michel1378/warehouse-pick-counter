@@ -36,6 +36,7 @@ export type DetailedSizeDefinition = {
 };
 export type SizeCalibration = { version: number; products: DetailedSizeDefinition[] };
 export type DetailedSizeProduct = SizeProduct & {
+  catalogRows?: MeasureRow[];
   stock_details?: { colors?: { name: string; sizes?: string[] | null }[] };
 };
 export type VariantSizeResult = {

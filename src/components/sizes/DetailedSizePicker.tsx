@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { isPantsProduct, recommendAllColors } from "@/lib/detailed-sizes";
-import type { DetailedFit, DetailedSizeProduct, GarmentMeasures } from "@/lib/detailed-size-types";
+import type { DetailedFit, DetailedSizeProduct, GarmentMeasures, MeasureRow } from "@/lib/detailed-size-types";
 import { RecommendedSize } from "./RecommendedSize";
 
 const fits: { id: DetailedFit; label: string }[] = [
@@ -21,6 +21,16 @@ const measureTitles: Record<PickerMeasure, string> = {
 };
 const topFields: PickerMeasure[] = ["chest", "length", "shoulders"];
 const pantsFields: PickerMeasure[] = ["halfWaist", "length"];
+
+function garmentSummary(row: MeasureRow | undefined) {
+  if (!row) return null;
+  const { shoulders, chest, length, sleeve } = row.measures;
+  const parts = [
+    shoulders && `плечи ${shoulders[0]}`, chest && `ширина по груди ${chest[0]}`,
+    length && `длина ${length[0]}`, sleeve && `рукав ${sleeve[0]}`,
+  ].filter(Boolean);
+  return <p className="size-hint">Замеры в см · {parts.join(" · ")}</p>;
+}
 
 export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }) {
   const [height, setHeight] = useState("");
@@ -58,6 +68,7 @@ export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }
             <strong>{result.basis === "incompatible" ? "Нет размера" : "Проверить мерки"}</strong>}
         </div>
         <p>{result.message}</p>
+        {garmentSummary(product.catalogRows?.find(row => row.tag === result.size))}
         {!!result.checks.length && <ul>{result.checks.map(check => <li key={check}>{check}</li>)}</ul>}
       </section>)}
     </div>

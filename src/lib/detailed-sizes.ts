@@ -293,7 +293,7 @@ function resultFor(product: DetailedSizeProduct, def: DetailedSizeDefinition | u
   if (!def && (product.examples.length || product.fittings?.length)) def = {
     id: product.id, key: product.id, name: product.name, kind: isPantsProduct(product) ? "pants" : "top",
     variants: [], sizes: product.sizes, unavailableSizes: [], stretch: "unknown", buttoned: false,
-    rows: [], checkWaistBeforeShipping: false, catalogAnchors: true, rules: [],
+    rows: product.catalogRows ?? [], checkWaistBeforeShipping: false, catalogAnchors: true, rules: [],
   };
   if (!def) {
     const result = recommendSize(product, input.height, input.weight, "regular");

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { catalogTopRows } from "@/lib/catalog-measurements";
 import { getSession } from "@/lib/session";
 import { createAdminClient, logSupabaseError } from "@/lib/supabase";
 import { sizeProductSchema } from "@/lib/sizes-validation";
@@ -8,8 +9,13 @@ import { changedExampleWithoutColor, confirmSizeExamples, needsExampleColor } fr
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const fields = "id,name,note,sizes,examples,fittings,active,revision,updated_at,photo_count,stock_details";
+const fields = "id,name,note,sizes,examples,fittings,active,revision,updated_at,photo_count,stock_details,size_profile";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
+function pickerProduct<T extends { id: string; sizes: string[]; size_profile: unknown }>({ size_profile, ...product }: T) {
+  const rows = getDetailedSizeDefinition(product.id) ? [] : catalogTopRows(size_profile, product.sizes);
+  return rows.length ? { ...product, catalogRows: rows } : product;
+}
+
 export async function GET() {
   const session = await getSession();
   if (!session) return json({ error: "Войдите на сайт заново." }, 401);
@@ -24,7 +30,10 @@ export async function GET() {
       logSupabaseError("size catalog read", error);
       return json({ error: session.role === "admin" ? "Не удалось открыть каталог. Проверьте миграцию 20261004_size_catalog.sql в Supabase." : "Каталог временно недоступен. Сообщите администратору." }, 503);
     }
-    products.push(...(data ?? []).filter(p => session.role === "admin" || p.examples.length || p.fittings.length));
+    for (const product of data ?? []) {
+      if (session.role === "admin" || product.examples.length || product.fittings.length)
+        products.push(pickerProduct(product));
+    }
     if (!data || data.length < 200) break;
   }
   return json({ products });
@@ -95,5 +104,5 @@ export async function POST(request: Request) {
     : await db.from("size_products").insert({ ...row, show_in_availability: false, show_in_sizes: true, revision: 1 }).select(fields).single();
   if (error) { logSupabaseError("size catalog save", error); return json({ error: "Не удалось сохранить. Проверьте подключение и миграцию каталога." }, 503); }
   if (!data) return json({ error: "Карточку уже изменили в другом окне. Скопируйте свои правки, закройте редактор и откройте карточку заново." }, 409);
-  return json({ product: data });
+  return json({ product: pickerProduct(data) });
 }

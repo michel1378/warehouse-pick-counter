@@ -1,0 +1,37 @@
+import type { GarmentMeasures, MeasureRow } from "./detailed-size-types";
+
+// Labels in size_profile are dispatch labels. Customer size artwork is independent.
+export function catalogTopRows(profile: unknown, sizes: string[]): MeasureRow[] {
+  if (!profile || typeof profile !== "object" || !Array.isArray(sizes) || !sizes.length || new Set(sizes).size !== sizes.length) return [];
+  const { garment, columns, columnKeys, rows, colorGrids } = profile as Record<string, unknown>;
+  if (garment !== "top" || colorGrids || !Array.isArray(columns) || !Array.isArray(columnKeys)
+      || !Array.isArray(rows) || rows.length !== sizes.length || columnKeys.length !== columns.length) return [];
+
+  const keys = new Map<string, keyof GarmentMeasures>([
+    ["chestWidthCm", "chest"], ["shouldersCm", "shoulders"], ["lengthCm", "length"],
+  ]);
+  const fields = new Map<keyof GarmentMeasures, number>();
+  for (const [index, key] of columnKeys.entries()) {
+    if (typeof key !== "string" || typeof columns[index] !== "string") return [];
+    const field = key === "other" && /^(длина )?рукава?$/iu.test(columns[index]) ? "sleeve"
+      : keys.get(key);
+    if (!field) continue;
+    if (fields.has(field)) return [];
+    fields.set(field, index);
+  }
+  if (!fields.has("chest") || !fields.has("length")) return [];
+
+  const bySize = new Map<string, MeasureRow>();
+  for (const row of rows) {
+    if (!row || typeof row.size !== "string" || !sizes.includes(row.size) || bySize.has(row.size)
+        || !Array.isArray(row.values) || row.values.length !== columns.length) return [];
+    const measures: MeasureRow["measures"] = {};
+    for (const [key, index] of fields) {
+      const cm = row.values[index];
+      if (!Number.isFinite(cm) || cm <= 0 || cm > 400) return [];
+      measures[key] = [cm, cm];
+    }
+    bySize.set(row.size, { tag: row.size, measures, estimated: false });
+  }
+  return sizes.map(size => bySize.get(size)!);
+}
