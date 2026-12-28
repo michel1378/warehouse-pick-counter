@@ -27,9 +27,13 @@ export function catalogTopRows(profile: unknown, sizes: string[]): MeasureRow[] 
         || !Array.isArray(row.values) || row.values.length !== columns.length) return [];
     const measures: MeasureRow["measures"] = {};
     for (const [key, index] of fields) {
+      // A dispatch measurement can be a single value or an inclusive [min, max] in cm.
       const cm = row.values[index];
-      if (!Number.isFinite(cm) || cm <= 0 || cm > 400) return [];
-      measures[key] = [cm, cm];
+      const bounds = Array.isArray(cm) ? cm : [cm, cm];
+      if (bounds.length !== 2) return [];
+      const [min, max] = bounds;
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || min > max || max > 400) return [];
+      measures[key] = [min, max];
     }
     bySize.set(row.size, { tag: row.size, measures, estimated: false });
   }
