@@ -41,6 +41,28 @@ export function SizeCatalog({ admin = false, detailed = false }: { admin?: boole
     window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { generation.current++; window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [load]);
+  // A link opens the requested item once, without re-opening it on a catalog refresh.
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  useEffect(() => {
+    const locate = () => {
+      const id = /^#product-([a-f0-9-]{36})$/i.exec(window.location.hash)?.[1]?.toLowerCase();
+      setLinkedId(id ?? null);
+      if (id) setQuery("");
+    };
+    locate();
+    window.addEventListener("hashchange", locate);
+    return () => window.removeEventListener("hashchange", locate);
+  }, []);
+  useEffect(() => {
+    if (!linkedId || loading || error) return;
+    const card = document.getElementById("product-" + linkedId);
+    if (card) {
+      setOpen(linkedId);
+      card.querySelector("button.size-card-button")?.scrollIntoView({ block: "start" });
+    }
+    setLinkedId(null);
+  }, [linkedId, loading, error, products]);
+
   const visible = products.filter(p => p.name.toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru")));
   return <>
     <div className="size-toolbar"><label className="size-search"><span className="visually-hidden">Найти вещь</span><input type="search" placeholder="Найти вещь по названию…" value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -58,7 +80,7 @@ export function SizeCatalog({ admin = false, detailed = false }: { admin?: boole
       const count = Math.max(1, p.photo_count || 1);
       const index = Math.min(photoIndexes[p.id] ?? 0, count - 1);
       const changePhoto = (delta: number) => setPhotoIndexes(old => ({ ...old, [p.id]: (index + delta + count) % count }));
-      return <article key={p.id} className={`card size-card ${open === p.id ? "expanded" : ""}`}>
+      return <article key={p.id} id={"product-" + p.id} className={`card size-card ${open === p.id ? "expanded" : ""}`}>
       <div className="size-card-media">
         {p.photo_count > 0 ? <img src={`/api/sizes/${p.id}/photo?index=${index}&v=${p.revision}`} alt={`${p.name}, фото ${index + 1} из ${count}`} loading={position < 2 ? "eager" : "lazy"} decoding="async" width={600} height={600} /> : <div className="size-photo-placeholder">Фото не добавлено</div>}
         {count > 1 && <><button type="button" className="size-photo-arrow prev" aria-label="Предыдущее фото" onClick={() => changePhoto(-1)}>‹</button><button type="button" className="size-photo-arrow next" aria-label="Следующее фото" onClick={() => changePhoto(1)}>›</button><span className="size-photo-count">{index + 1} / {count}</span></>}
