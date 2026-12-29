@@ -43,7 +43,9 @@
 .tools button{background:transparent;border:0;text-decoration:underline;color:#70394d;padding:8px}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.83rem;color:#625b5d;margin:12px 0 19px}
 .key b{color:#382c33}
-.wide,.compact .model,.accessories{border:1px solid #ddd6cf;border-radius:8px;overflow:hidden}
+.wide,.compact .model,.accessories,.cardBalance{border:1px solid #ddd6cf;border-radius:8px;overflow:hidden}
+.cardAccessory{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px}
+.cardAccessory .colors{padding:0}
 .compact{display:none}
 .wide .scroller thead th{background:#efeae2}
 .scroller th,.scroller td{height:41px}
@@ -78,6 +80,8 @@
 .board .search{width:100%}
 .switcher{max-width:100%}
 .scroller th[scope=row]{max-width:110px;white-space:normal}
-.compact .scroller td,.compact .scroller th{padding:4px}
+.scroller .colorName{max-width:100%;overflow-wrap:anywhere}
+.cardBalance{margin-inline:-10px}
+.compact .scroller td,.compact .scroller th,.cardBalance .scroller td,.cardBalance .scroller th{padding:4px}
 .source{font-size:.62rem}
 }

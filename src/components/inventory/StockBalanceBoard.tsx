@@ -9,42 +9,10 @@ import type { MoveResult } from "@/lib/inventory";
 import { normalizeSize } from "@/lib/sizes";
 import { labelProductName, sizeWithNumber } from "@/lib/stock-label";
 import { colorKey, type BalanceCell, type BalanceRow, type BalanceSheet } from "@/lib/stock-balance";
+import { AccessoryBalance, ClothingTable, amount, matches, type StockFilter } from "./StockBalanceView";
 import styles from "./StockBalanceBoard.module.css";
 
 const intervalMs = 5000;
-type StockFilter = "all"|"positive"|"empty"|"uncounted";
-function matches(cell:BalanceCell, filter:StockFilter) {
-  if(cell===null) return false;
-  if(filter==="positive") return typeof cell==="number" && cell>0;
-  if(filter==="empty") return cell===0;
-  if(filter==="uncounted") return typeof cell!=="number";
-  return true;
-}
-function cellText(cell:BalanceCell) {
-  if(typeof cell==="number") return cell;
-  if(cell==="yes" || cell==="no") return <>{cell==="yes" ? "Есть" : "Нет"}<small className={styles.source}>по карточке</small></>;
-  return "–";
-}
-function amount(cells:BalanceCell[]) {
-  const values=cells.filter((c):c is number=>typeof c==="number");
-  return values.length ? values.reduce((a,b)=>a+b,0) : null;
-}
-
-const swatches: Record<string,string> = {
-  "белый":"#fff", "черный":"#25282b", "серый":"#95999d", "темно-серый":"#54575b",
-  "бежевый":"#d6bd98", "коричневый":"#845c43", "зеленый":"#647e60",
-  "абрикосовый":"#f2d3ac", "светло-серый":"#cdd0d3", "светлый":"#ede6dc"
-};
-function ColorName({name}:{name:string}) {
-  const shade=swatches[colorKey(name)];
-  return <span className={styles.colorName}>{shade && <i aria-hidden="true" style={{background:shade}}/>}{name}</span>;
-}
-function cellHint(cell:BalanceCell) {
-  if(typeof cell==="number") return `${cell} шт.`;
-  if(cell==="yes") return "Есть по карточке, количество не пересчитано";
-  if(cell==="no") return "Нет по карточке, количество не пересчитано";
-  return cell===null ? "Вне размерного ряда" : "Ещё не считали";
-}
 export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{initial:BalanceSheet|null;editable?:boolean;showCatalog?:boolean}) {
   const router=useRouter();
   const [editing,setEditing]=useState<EditCell|null>(null);
@@ -134,13 +102,6 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       <img src={sheet.photoRoutes[id]} alt="" loading="lazy" width={44} height={50}/>}<b>{labelProductName(name)}</b></a>;
   }
   function open(cell:EditCell) {setSaved(null);setEditing(cell);}
-  function renderCell(c:BalanceCell,target:EditCell,model:string) {
-    if(!matches(c,filter)) return <td key={target.size} className={styles.outside} title={c===null ? "Такого размера у модели нет" : "Вне выбранного фильтра"}/>;
-    const classes=typeof c==="number" ? c>0 ? styles.positive : styles.zero : c==="yes" ? styles.yes : styles.muted;
-    return <td key={target.scarf ? target.color : target.size} className={classes} title={cellHint(c)}>{editable ?
-      <button type="button" className={styles.cell} onClick={()=>open(target)}
-        aria-label={`Изменить остаток: ${model}, ${target.color || "выбрать цвет"}${target.scarf ? "" : ", "+sizeWithNumber(target.size)}`}>{cellText(c)}</button> : cellText(c)}</td>;
-  }
   function added(scarf:boolean) {
     const first=scarf ? sheet?.scarves.rows[0] : sheet?.rows[0];
     if (first) open({scarf,productId:first.productId,color:"",size:scarf?"1":sheet!.sizes[0],expected:null,add:true});
@@ -149,18 +110,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
     setEditing(null);setSaved(r);refresh.current();router.refresh();
     try {localStorage.setItem("warehouse:stock-changed",r.id);} catch { /* Other devices poll. */ }
   }
-  function clothingTable(groups:typeof clothingGroups, shared:boolean) {
-    const cols=columns.filter(c=>groups.some(([,rows])=>rows.some(r=>matches(r.cells[c.i],filter))));
-    return <div className={styles.scroller} tabIndex={0} role="region" aria-label={shared ? "Сравнение моделей" : groups[0][1][0].model}><table>
-      <thead><tr>{shared && <th scope="col">Модель</th>}<th scope="col">Цвет</th>{cols.map(c=><th key={c.name} scope="col">{sizeWithNumber(c.name)}</th>)}<th scope="col">Учтено</th></tr></thead>
-      {groups.map(([id,rows])=><tbody key={id}>{rows.map((row,index)=>{
-        const total=amount(cols.map(c=>row.cells[c.i]).filter(v=>matches(v,filter)));
-        return <tr key={row.key}>{shared && index===0 && <th className={styles.modelColumn} scope="rowgroup" rowSpan={rows.length}>{modelName(id,row.model)}</th>}
-          <th scope="row" className={styles.shade}><ColorName name={row.color}/></th>
-          {cols.map(({i,name})=>renderCell(row.cells[i],{scarf:false,productId:id,color:row.variantColor,size:name,expected:typeof row.cells[i]==="number" ? row.cells[i] : null},row.model))}
-          <td className={styles.total}>{total ?? "–"}</td></tr>;
-      })}</tbody>)}</table></div>;
-  }
+  const onEdit = editable ? open : undefined;
   return <><section className={styles.board} aria-label="Таблица наличия" id="stock-table">
     <div className={styles.toolbar}><div><h2>Остатки на складе</h2><p>{editable ? "Нажмите на количество или прочерк, чтобы внести результат пересчёта." : "Найдите модель и цвет, затем посмотрите количество в столбце нужного размера."}</p></div>
       {sheet && <div className={styles.summary}><small>Учтено в выборке</small><strong>{counted===null ? "Нет пересчёта" : counted.toLocaleString("ru")+" шт."}</strong>
@@ -179,22 +129,16 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       {showClothes && <section aria-label="Одежда по размерам" className={styles.section}>
         <div className={styles.categoryHeading}><div><h2>Одежда по размерам</h2><p>В скобках указан номер на этикетке.</p></div>{editable &&
           <button type="button" className="secondary" disabled={!sheet.rows.length} onClick={()=>added(false)}>Добавить цвет одежды</button>}</div>
-        {clothingGroups.length>0 ? <><div className={styles.wide}>{clothingTable(clothingGroups,true)}</div>
+        {clothingGroups.length>0 ? <><div className={styles.wide}><ClothingTable groups={clothingGroups} columns={columns} filter={filter} renderModel={modelName} onEdit={onEdit}/></div>
           <div className={styles.compact}>{clothingGroups.map(entry=><article key={entry[0]} className={styles.model}><h3>{modelName(entry[0],entry[1][0].model)}</h3>
-            {clothingTable([entry],false)}</article>)}</div></> : <p className={styles.empty}>По выбранным условиям одежды нет.</p>}
+            <ClothingTable groups={[entry]} columns={columns} filter={filter} onEdit={onEdit}/></article>)}</div></> : <p className={styles.empty}>По выбранным условиям одежды нет.</p>}
       </section>}
       {showAccessories && <section aria-label="Шарфы и шапки по цветам" className={styles.section}>
         <div className={styles.categoryHeading}><h2>Шарфы и шапки по цветам</h2>{editable &&
           <button type="button" className="secondary" disabled={!sheet.scarves.rows.length} onClick={()=>added(true)}>Добавить цвет аксессуара</button>}</div>
         <div className={styles.accessories}>{accessories.map(({row,colors})=><article className={styles.accRow} key={row.productId}>
-          <h3>{modelName(row.productId,row.model)}</h3><div className={styles.colors}>{colors.map(({name,cell})=>{
-            const content=<><ColorName name={name}/><b>{cellText(cell)}</b></>;
-            return editable ? <button className={styles.chip} type="button" title={cellHint(cell)} key={name}
-              aria-label={`Изменить остаток: ${row.model}, ${name}`}
-              onClick={()=>open({scarf:true,productId:row.productId,color:name,size:"1",expected:typeof cell==="number" ? cell : null})}>{content}</button> :
-              <span className={styles.chip} key={name} title={cellHint(cell)}>{content}</span>;
-          })}{!colors.length && <span className={styles.muted}>Цвета пока не указаны</span>}</div>
-          <span className={styles.accessoryTotal}>Учтено <b>{amount(colors.map(c=>c.cell)) ?? "–"}</b></span>
+          <h3>{modelName(row.productId,row.model)}</h3>
+          <AccessoryBalance row={row} colors={colors} onEdit={onEdit}/>
         </article>)}</div>
         {!accessories.length && <p className={styles.empty}>По выбранным условиям шарфов и шапок нет.</p>}
       </section>}

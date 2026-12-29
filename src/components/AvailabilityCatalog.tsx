@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { AvailabilityProduct, AvailabilityDetails, AvailabilityImage } from "@/lib/availability";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { normalizeSize } from "@/lib/sizes";
+import { AccessoryBalance, ClothingTable } from "./inventory/StockBalanceView";
+import styles from "./inventory/StockBalanceBoard.module.css";
 import type { BalanceSheet } from "@/lib/stock-balance";
 import { labelProductName, sizeWithNumber } from "@/lib/stock-label";
 
@@ -118,28 +120,23 @@ function AvailabilityForm({ product, onSaved, onClose }: { product: Availability
 }
 
 function ProductStock({product,sheet,stale}:{product:AvailabilityProduct;sheet?:BalanceSheet|null;stale?:boolean}) {
-  const rows=sheet?.rows.filter(row=>row.productId===product.id) ?? [];
-  const accessory=sheet?.scarves.rows.find(row=>row.productId===product.id);
-  const lines:{color:string;detail:string}[]=[];
-  if (sheet && accessory && accessory.counted!==null) {
-    accessory.cells.forEach((v,i)=>{
-      if (typeof v==="number") lines.push({color:sheet.scarves.colors[i],detail:v ? v+" шт." : "Нет в наличии"});
-    });
-  } else if (sheet && rows.some(r=>r.counted!==null)) {
-    for (const row of rows) {
-      const available=row.cells.flatMap((v,i)=>{
-        if (typeof v==="number" && v>0) return [sizeWithNumber(sheet.sizes[i])+" × "+v];
-        if (v==="yes") return [sizeWithNumber(sheet.sizes[i])+" (по карточке)"];
-        return [];
-      });
-      lines.push({color:row.color,detail:available.join(" · ") || (row.counted===null ? "Нет пересчёта" : "Нет в наличии")});
-    }
-  }
-  if (!lines.length) return <><h3>Доступные размеры по цветам</h3>{product.stock_details.colors.length ?
+  // The card always shows the complete model, independent of the overview filters.
+  const rows = sheet?.rows.filter(row => row.productId === product.id && row.cells.some(cell => cell !== null)) ?? [];
+  const accessory = sheet?.scarves.rows.find(row => row.productId === product.id);
+  if (!sheet || (!rows.length && !accessory)) return <><h3>Доступные размеры по цветам</h3>{product.stock_details.colors.length ?
     <ul className="stock-colors">{product.stock_details.colors.map(color=><li key={color.name}><strong>{color.name}</strong>
       <span>{color.sizes===null ? "Не указано" : color.sizes.length ? color.sizes.map(sizeWithNumber).join(" · ") : "Нет доступных размеров"}</span></li>)}</ul> : <p>Не указано</p>}</>;
-  return <><h3>В наличии на складе</h3>{stale && <p role="status">Не удалось обновить остатки. Показаны последние данные.</p>}
-    <ul className="stock-colors">{lines.map(line=><li key={line.color}><strong>{line.color}</strong><span>{line.detail}</span></li>)}</ul></>;
+  return <><h3>В наличии на складе</h3>
+    {stale && <p role="status">Не удалось обновить остатки. Показаны последние данные.</p>}
+    <div className={styles.cardBalance}>
+      {accessory ? <div className={styles.cardAccessory}>
+        <AccessoryBalance row={accessory} colors={sheet.scarves.colors.flatMap((name, i) => {
+          const cell = accessory.cells[i];
+          return cell === null ? [] : [{ name, cell }];
+        })}/>
+      </div> : <ClothingTable groups={[[product.id, rows]]} columns={sheet.sizes.map((name, i) => ({ name, i }))}/>}
+    </div>
+  </>;
 }
 
 export function AvailabilityCatalog({ admin = false, sheet, stale }: { admin?: boolean; sheet?:BalanceSheet|null; stale?:boolean }) {
