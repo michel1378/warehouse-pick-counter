@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { catalogTopRows } from "@/lib/catalog-measurements";
+import { catalogMeasurementRows } from "@/lib/catalog-measurements";
 import { getSession } from "@/lib/session";
 import { createAdminClient, logSupabaseError } from "@/lib/supabase";
 import { sizeProductSchema } from "@/lib/sizes-validation";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const fields = "id,name,note,sizes,examples,fittings,active,revision,updated_at,photo_count,stock_details,size_profile";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
 function pickerProduct<T extends { id: string; sizes: string[]; size_profile: unknown }>({ size_profile, ...product }: T) {
-  const rows = getDetailedSizeDefinition(product.id) ? [] : catalogTopRows(size_profile, product.sizes);
+  const rows = getDetailedSizeDefinition(product.id) ? [] : catalogMeasurementRows(size_profile, product.sizes);
   return rows.length ? { ...product, catalogRows: rows } : product;
 }
 

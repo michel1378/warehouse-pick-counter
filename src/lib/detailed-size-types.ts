@@ -12,7 +12,8 @@ export type DetailedSizeInput = {
 };
 export type SizeVariant = { id: string; name: string; aliases?: string[] };
 export type MeasureRow = {
-  tag: string; measures: Partial<Record<keyof GarmentMeasures, [number, number]>>;
+  // Hem width describes the garment only. It is not a body measurement or a fit input.
+  tag: string; measures: Partial<Record<keyof GarmentMeasures | "hemWidth", [number, number]>>;
   estimated: boolean; relaxedWaist?: number; stretchedWaist?: number;
   unreliableMeasures?: (keyof GarmentMeasures)[];
 };

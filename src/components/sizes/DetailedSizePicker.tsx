@@ -24,10 +24,12 @@ const pantsFields: PickerMeasure[] = ["halfWaist", "length"];
 
 function garmentSummary(row: MeasureRow | undefined) {
   if (!row) return null;
-  const { shoulders, chest, length, sleeve } = row.measures;
+  const { shoulders, chest, length, sleeve, halfWaist, hemWidth } = row.measures;
   const parts = [
+    halfWaist && `полупояс ${halfWaist[0]}`,
     shoulders && `плечи ${shoulders[0]}`, chest && `ширина по груди ${chest[0]}`,
     length && `длина ${length[0]}`, sleeve && `рукав ${sleeve[0]}`,
+    hemWidth && `ширина низа ${hemWidth[0]}`,
   ].filter(Boolean);
   return <p className="size-hint">Замеры в см · {parts.join(" · ")}</p>;
 }
