@@ -12,6 +12,8 @@ function load(path) {
     '@/lib/session': { getSession: async () => session },
     '@/components/sizes/SizeCatalog': { SizeCatalog: Catalog },
     '@/app/actions': { logout() {} },
+    '@/components/WarehouseNav': { WarehouseNav: () => null },
+    '@/lib/inventory': { canUseInventory: s => s.permissions?.includes('picking') },
   };
   const js = ts.transpileModule(fs.readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

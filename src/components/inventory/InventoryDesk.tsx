@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { WarehouseNav } from "@/components/WarehouseNav";
+import { inventoryHref, inventoryViews, operations, type InventoryView } from "@/lib/sections";
 import { moveUnits } from "@/app/inventory/actions";
 import { normalizeUnitCode, sampleUnitCode, stockCode, uniqueUnitCodes, type Movement, type MoveResult, type StockProduct, type StockTotal } from "@/lib/inventory";
 import { blankLine, type DraftLine } from "./dictation";
@@ -12,8 +14,7 @@ import type { LabelBatch } from "@/lib/label-batches";
 import { BatchList } from "./BatchList";
 import { VoiceDraft } from "./VoiceDraft";
 
-const titles = {receive:"Приёмка",pick:"Сборка",return:"Возврат по QR",return_list:"Возврат списком"} as const;
-type Mode = keyof typeof titles;
+type Mode = keyof typeof operations;
 type History = {id:string; kind:Mode | "adjust"; actor_name:string; time:string; result:MoveResult};
 type Pending = Movement;
 function SizeField({sizes,value,onChange}:{sizes?:string[];value:string;onChange:(size:string)=>void}) {
@@ -60,10 +61,11 @@ function LineFields({line,products,update,returns}:{line:DraftLine;products:Stoc
       defaultValue={line.codes.join("\n")} onChange={e=>update({codes:e.target.value.trim().split(/\s+/).filter(Boolean)})}/></label>}
   </div>;
 }
-export function InventoryDesk({products,totals,today,admin,actor,history,batches,batchError}:{products:StockProduct[];totals:StockTotal[];
+export function InventoryDesk({view,name,products,totals,today,admin,actor,history,batches,batchError}:{
+  view:InventoryView;name:string;products:StockProduct[];totals:StockTotal[];
   today:number;admin:boolean;actor:string;history:History[];batches:LabelBatch[];batchError:boolean}) {
   const router=useRouter();
-  const [mode,setMode]=useState<Mode>("pick");
+
   const [batchName,setBatchName]=useState("");
   const [lines,setLines]=useState<DraftLine[]>([blankLine()]);
   const [missingOK,setMissingOK]=useState(false);
@@ -77,6 +79,9 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   const [restored,setRestored]=useState(false);
   const scanner=useRef<HTMLInputElement>(null);
   const locked=useRef(false);
+  // A deep link must never turn a pending scan into another operation.
+  const mode = retry?.kind ?? (group ? "pick" : view);
+  const lock = busy ? "Сохраняем операцию" : retry ? "Сначала повторите запрос" : group ? "Сначала завершите заказ" : undefined;
   const storageKey="warehouse-stock-pending:"+actor;
   const groupKey="warehouse-stock-order:"+actor;
   function saveGroup(next:typeof group) {
@@ -85,6 +90,8 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
     setGroup(next);
   }
   useEffect(()=>{
+    // Browsing balances and history must not interrupt or take over a scan.
+    if (view === "overview" || view === "history") return;
     try {
       const saved=sessionStorage.getItem(groupKey);
       if (saved) {
@@ -92,17 +99,23 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
         if (typeof order.id==="string" && Array.isArray(order.scans)) setGroup(order);
       }
       const serialized=sessionStorage.getItem(storageKey);
-      if (serialized) {const pending=JSON.parse(serialized) as Pending;setRetry(pending);setMode(pending.kind);
-        setNotice("Остался запрос без подтверждения. Повторите его, чтобы узнать результат.");}
+      if (serialized) {
+        const pending=JSON.parse(serialized) as Pending;
+        if (typeof pending?.kind==="string" && Object.hasOwn(operations, pending.kind)) {
+          setRetry(pending);
+          setNotice("Остался запрос без подтверждения. Повторите его, чтобы узнать результат.");
+        }
+      }
     } catch {setNotice("Хранилище вкладки недоступно.");}
     setRestored(true);
-  },[storageKey,groupKey]);
+  },[storageKey,groupKey,view]);
+  useEffect(()=>{
+    if (restored && view !== mode) router.replace(inventoryHref(mode));
+  },[restored, view, mode, router]);
+  useEffect(()=>{
+    if (restored && !retry && (mode==="pick" || mode==="return")) scanner.current?.focus({preventScroll:true});
+  },[restored, mode, retry]);
   const missing=lines.reduce((n,l)=>n+Math.max(0,l.quantity-l.codes.length),0);
-  function changeMode(kind:Mode) {
-    if (kind===mode) return;
-    setMode(kind);setLines([blankLine()]);setBatchName("");setMissingOK(false);setNotice("");setLast(null);setFormKey(k=>k+1);
-    requestAnimationFrame(()=>scanner.current?.focus());
-  }
   async function send(request:Pending) {
     if (locked.current) return;
     locked.current=true;setBusy(true);setError(false);setNotice("Сохраняем…");setLast(null);
@@ -158,11 +171,12 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
   }
   const remaining=totals.reduce((sum,t)=>sum+Number(t.available),0);
   return <>
+    <WarehouseNav name={name} access={admin ? "admin" : "picking"} inventory={mode} lock={lock} />
+    <main className="stock-page">
+    <h1>{inventoryViews[mode]}</h1>
     <div className="stock-metrics"><div><span>На полке</span><strong>{remaining.toLocaleString("ru-RU")} <small>шт.</small></strong></div>
       <div><span>{admin ? "Собрано сегодня" : "Я собрал сегодня"}</span><strong>{today} <small>шт.</small></strong></div></div>
-    <section className="card stock-card"><nav aria-label="Операции" className="stock-tabs">
-      {(Object.keys(titles) as Mode[]).map(k=><button type="button" disabled={busy || !!retry || (!!group && k!=="pick")} aria-pressed={mode===k}
-        key={k} onClick={()=>changeMode(k)}>{titles[k]}</button>)}</nav>
+    {mode!=="overview" && mode!=="history" && <section className="card stock-card">
       {mode==="pick" && <div className="stock-order-mode">
         <div><strong>{group ? "Сборка одного заказа" : "Одна вещь в заказе"}</strong>
           <small>{group ? "В заказе учтено: "+group.scans.length+" шт. Сканируйте следующую вещь или завершите заказ." : "Один QR вещи добавляет один заказ."}</small></div>
@@ -174,7 +188,8 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
           } catch {setError(true);setNotice("Не удалось сохранить режим сборки в этой вкладке.");}
         }}>{group ? "Завершить заказ" : "Несколько вещей в заказе"}</button></div>}
       {mode!=="receive" && <p>Для работы в этом окне выберите «QR через сайт» в сканер-агенте. После ручной работы вернитесь к «Сборке».</p>}
-      {retry ? <button className="primary" disabled={busy} onClick={()=>void send(retry)}>Повторить запрос</button> :
+      {!restored || mode!==view ? <p role="status">Восстанавливаем операцию…</p> :
+      retry ? <button className="primary" disabled={busy} onClick={()=>void send(retry)}>Повторить запрос</button> :
         (mode==="pick" || mode==="return") ? <form onSubmit={submitScan}><div className="stock-fields scan-fields">
           <label>{mode==="pick" ? "QR вещи для сборки" : "QR вещи, готовой вернуться на полку"}
           <input key={mode} ref={scanner} autoComplete="off" placeholder="KK-…" spellCheck={false}/></label>
@@ -196,12 +211,17 @@ export function InventoryDesk({products,totals,today,admin,actor,history,batches
         </fieldset></form>}
       <div aria-live="polite" role="status" className={isError?"stock-error":"stock-notice"}>{notice}
         {last && last.labels>0 && <Link href={"/inventory/labels/"+last.id}>Открыть этикетки ({last.labels})</Link>}</div>
-    </section>
+    </section>}
+    {mode==="overview" && <>
     <section className="card stock-card"><div className="stock-heading"><h2>Последние партии</h2><Link href="/inventory/batches">Все партии и поиск →</Link></div>
       {batchError ? <p role="alert">Не удалось загрузить список партий. Обновите страницу.</p> :
         batches.length ? <BatchList batches={batches}/> : <p>Пока нет партий с этикетками.</p>}
       <Link href="/inventory/labels/sample">Напечатать пробную этикетку</Link></section>
     <StockBalanceBoard editable={admin} initial={buildBalanceSheet(products,totals)}/>
-    <details className="card stock-card"><summary>Последние операции</summary>{history.map(h=><p key={h.id}>{h.time} · {h.kind==="adjust" ? `Пересчёт · ${h.result.details} · ${h.result.before ?? "н/д"} → ${h.result.after}` : `${titles[h.kind]} · ${h.result.moved}`} шт.{h.result.voided ? ` · погашено QR: ${h.result.voided}` : ""} · {h.actor_name}</p>)}</details>
+    </>}
+    {mode==="history" && <section className="card stock-card">
+      {!history.length && <p>Операций пока нет.</p>}
+      {history.map(h=><p key={h.id}>{h.time} · {h.kind==="adjust" ? `Пересчёт · ${h.result.details} · ${h.result.before ?? "н/д"} → ${h.result.after}` : `${operations[h.kind]} · ${h.result.moved}`} шт.{h.result.voided ? ` · погашено QR: ${h.result.voided}` : ""} · {h.actor_name}</p>)}</section>}
+    </main>
   </>;
 }

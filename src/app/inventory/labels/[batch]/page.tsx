@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { WarehouseNav } from "@/components/WarehouseNav";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { getSession } from "@/lib/session";
@@ -12,7 +13,7 @@ import "../../stock.css";
 export const dynamic = "force-dynamic";
 export default async function LabelPage({params,searchParams}:{params:Promise<{batch:string}>;searchParams:Promise<{page?:string}>}) {
   const session = await getSession();
-  if (!canUseInventory(session)) redirect("/");
+  if (!session || !canUseInventory(session)) redirect("/");
   const {batch} = await params;
   const page=Number((await searchParams).page ?? "1");
   if (!Number.isSafeInteger(page) || page<1 || page>100) notFound();
@@ -43,5 +44,8 @@ export default async function LabelPage({params,searchParams}:{params:Promise<{b
     const svg = await QRCode.toString(row.code,{type:"svg",margin:4,errorCorrectionLevel:"M"});
     return {...row,image:"data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64")};
   }));
-  return <Labels key={batch+"-"+page+"-"+total} info={info} page={page} batch={batch} total={total} labels={labels} sample={batch === "sample"}/>;
+  return <>
+    <WarehouseNav name={session.name} access={session.role === "admin" ? "admin" : "picking"} />
+    <Labels key={batch+"-"+page+"-"+total} info={info} page={page} batch={batch} total={total} labels={labels} sample={batch === "sample"}/>
+  </>;
 }

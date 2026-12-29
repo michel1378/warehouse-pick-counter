@@ -139,7 +139,7 @@ function ProductStock({product,sheet,stale}:{product:AvailabilityProduct;sheet?:
   </>;
 }
 
-export function AvailabilityCatalog({ admin = false, sheet, stale }: { admin?: boolean; sheet?:BalanceSheet|null; stale?:boolean }) {
+export function AvailabilityCatalog({ admin = false, sheet, stale, cardsOnly = false }: { admin?: boolean; sheet?:BalanceSheet|null; stale?:boolean; cardsOnly?:boolean }) {
   const [products, setProducts] = useState<AvailabilityProduct[]>([]), [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [editor, setEditor] = useState<string | null>(null), [attempt, setAttempt] = useState(0);
@@ -162,8 +162,6 @@ export function AvailabilityCatalog({ admin = false, sheet, stale }: { admin?: b
     if (!target || loading || error) return;
     const card=document.getElementById("product-"+target);
     if (!(card instanceof HTMLDetailsElement)) return;
-    const drawer=card.closest("details.availability-catalog-drawer");
-    if (drawer instanceof HTMLDetailsElement) drawer.open=true;
     card.open=true;
     card.querySelector("summary")?.focus({preventScroll:true});
     card.scrollIntoView({block:"start"});
@@ -189,7 +187,7 @@ export function AvailabilityCatalog({ admin = false, sheet, stale }: { admin?: b
       const extra = (kind: "chart" | "model", index = 0) => `/api/availability/${product.id}/photo?kind=${kind}&index=${index}&v=${product.revision}`;
       return <details className="card stock-card" id={"product-"+product.id} key={product.id}><summary>{product.photo_count > 0 ? <img src={photo(0)} alt={product.name} loading="lazy" width={600} height={600} /> : <div className="size-photo-placeholder">Фото не добавлено</div>}<span><strong>{product.name}</strong>{!product.active && <small>Скрыт от сотрудников</small>}<small>Фото, описание и наличие · раскрыть</small></span></summary>
         <div className="stock-content">
-          <div className="employee-links"><a href="#stock-table">↑ К таблице</a>
+          <div className="employee-links"><a href={cardsOnly ? (admin ? "/admin/availability" : "/availability") + "#stock-table" : "#stock-table"}>↑ К таблице</a>
             {admin && <a href={"/inventory/batches?q="+encodeURIComponent(labelProductName(product.name))}>Партии и печать QR</a>}</div>
           <ProductStock product={product} sheet={sheet} stale={stale}/>
           <h3>Галерея товара</h3>{product.photo_count > 0 ? <div className="stock-gallery">{Array.from({ length: product.photo_count }, (_, i) => <ZoomImage key={i} src={photo(i)} alt={`${product.name}, фото ${i + 1}`} />)}</div> : <p>Фото не добавлено</p>}

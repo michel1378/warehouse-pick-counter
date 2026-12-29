@@ -28,7 +28,7 @@ const destination = async (call, expected) => assert.rejects(call, error => erro
     [['attendance', 'picking'], '/scan'], [['picking', 'reviews'], '/scan'],
   ]) {
     current = { sub: 'worker', name: 'Worker', role: 'employee', permissions };
-    await destination(() => loginPage(), expected);
+    await destination(() => loginPage({ searchParams: Promise.resolve({}) }), expected);
     await destination(() => actions.loginEmployee({}, form), expected);
     assert.equal(created.sub, 'worker');
   }
@@ -38,7 +38,7 @@ const destination = async (call, expected) => assert.rejects(call, error => erro
   await destination(() => scanPage(), '/sizes');
   current.permissions = ['picking'];
   current = { role: 'admin' };
-  await destination(() => loginPage(), '/admin');
+  await destination(() => loginPage({ searchParams: Promise.resolve({}) }), '/admin');
   for (const path of ['src/app/reviews/page.tsx', 'src/app/admin/reviews/page.tsx', 'src/app/api/reviews/generate/route.ts', 'src/components/ReviewsWorkspace.tsx', 'src/lib/reviews-ai.ts']) assert.equal(fs.existsSync(path), false);
   assert.equal(actions.startTimeSession, undefined);
   assert.equal(actions.finishTimeSession, undefined);

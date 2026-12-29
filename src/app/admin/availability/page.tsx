@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import Link from "next/link";
 import { AvailabilityOverview } from "@/components/inventory/AvailabilityOverview";
-export default async function AdminAvailabilityPage() {
+export default async function AdminAvailabilityPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const session = await getSession();
   if (session?.role !== "admin") redirect("/admin/login?next=availability");
-  return <><div className="sizes-header"><h1>Наличие</h1><nav className="employee-links"><Link href="/admin/statistics">Статистика товаров</Link><Link href="/inventory/batches">Партии и этикетки</Link><Link href="/inventory">Приёмка и сборка</Link></nav></div><AvailabilityOverview admin /></>;
+  const cards = (await searchParams).view === "cards";
+  return <>
+    <h1>{cards ? "Карточки товаров" : "Наличие"}</h1>
+    <AvailabilityOverview admin cardsOnly={cards} />
+  </>;
 }

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { WarehouseNav } from "@/components/WarehouseNav";
+import { inventoryView } from "@/lib/sections";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase";
@@ -10,12 +11,12 @@ import { InventoryDesk } from "@/components/inventory/InventoryDesk";
 import "./stock.css";
 
 export const dynamic = "force-dynamic";
-export default async function InventoryPage() {
+export default async function InventoryPage({searchParams}: {searchParams: Promise<{mode?:string}>}) {
   const session = await getSession();
   if (!session || !canUseInventory(session)) redirect("/");
   const db = createAdminClient();
   const range = utcRange(warehouseToday(),warehouseToday());
-  const back = session.role === "admin" ? "/admin" : "/scan";
+  const view = inventoryView((await searchParams).mode);
   const recent = db.from("unit_operations").select("id,kind,actor_name,created_at,result")
     .order("created_at",{ascending:false}).limit(25);
   let pickedToday = db.from("unit_operations").select("id",{count:"exact",head:true})
@@ -25,11 +26,13 @@ export default async function InventoryPage() {
     readStock(db),
     recent, pickedToday, listLabelBatches("",1,5)
   ]);
-  return <main className="stock-page"><header><div><Link href={back} className="stock-back">← Рабочая панель</Link>
-    <h1>Складской учёт</h1></div><nav className="employee-links">{session.role==="admin" && <Link href="/admin/statistics">Статистика товаров</Link>}<Link href="/availability">Таблица наличия</Link><span className="stock-user">{session.name}</span></nav></header>
-    {!products || !totals || history.error || picks.error ? <p role="alert">Не удалось загрузить остатки. Обновите страницу.</p> :
-    <InventoryDesk products={products} totals={totals} today={picks.count ?? 0} admin={session.role === "admin"} actor={session.sub}
-      batches={batches.rows} batchError={Boolean(batches.error)}
-      history={(history.data ?? []).map(row=>({...row, time:formatWarehouseDateTime(row.created_at)}))}/>}
-  </main>;
+  const admin = session.role === "admin";
+  if (!products || !totals || history.error || picks.error) return <>
+    <WarehouseNav name={session.name} access={admin ? "admin" : "picking"} />
+    <main className="stock-page"><p role="alert">Не удалось загрузить остатки. Обновите страницу.</p></main>
+  </>;
+  return <InventoryDesk key={view} view={view} name={session.name}
+    products={products} totals={totals} today={picks.count ?? 0} admin={admin} actor={session.sub}
+    batches={batches.rows} batchError={Boolean(batches.error)}
+    history={(history.data ?? []).map(row=>({...row, time:formatWarehouseDateTime(row.created_at)}))}/>;
 }

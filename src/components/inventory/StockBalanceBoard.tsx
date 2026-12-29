@@ -13,7 +13,7 @@ import { AccessoryBalance, ClothingTable, amount, matches, type StockFilter } fr
 import styles from "./StockBalanceBoard.module.css";
 
 const intervalMs = 5000;
-export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{initial:BalanceSheet|null;editable?:boolean;showCatalog?:boolean}) {
+export function StockBalanceBoard({initial,editable=false,showCatalog=false,cardsOnly=false}:{initial:BalanceSheet|null;editable?:boolean;showCatalog?:boolean;cardsOnly?:boolean}) {
   const router=useRouter();
   const [editing,setEditing]=useState<EditCell|null>(null);
   const [saved,setSaved]=useState<MoveResult|null>(null);
@@ -64,6 +64,10 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       window.removeEventListener("storage",onChange);window.removeEventListener("warehouse:stock-changed",handler);
     };
   },[]);
+  if (cardsOnly) return <>
+    {error && <div role="alert" className={styles.warning}>{error} <button type="button" className="secondary" onClick={()=>refresh.current()}>Обновить</button></div>}
+    <AvailabilityCatalog admin={editable} sheet={sheet} stale={Boolean(error)} cardsOnly />
+  </>;
   const tokens=colorKey(search).split(/\s+/).filter(Boolean);
   const searchSizes=new Set(group==="accessories" ? [] : tokens.map(normalizeSize).filter(s=>sheet?.sizes.includes(s)));
   const words=tokens.filter(w=>!searchSizes.has(normalizeSize(w)));
@@ -145,7 +149,7 @@ export function StockBalanceBoard({initial,editable=false,showCatalog=false}:{in
       {editable && editing && <BalanceEditor cell={editing} sheet={sheet} onClose={()=>setEditing(null)} onSaved={confirmed} onConflict={()=>refresh.current()}/>}
     </>}
   </section>
-  {showCatalog && <details className="availability-catalog-drawer"><summary>Карточки товаров{editable ? " и редактирование" : " и фотографии"}</summary>
+  {showCatalog && <section><h2>Карточки товаров</h2>
     <AvailabilityCatalog admin={editable} sheet={sheet} stale={Boolean(error)}/>
-  </details>}</>;
+  </section>}</>;
 }

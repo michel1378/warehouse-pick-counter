@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WarehouseNav } from "@/components/WarehouseNav";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canUseInventory } from "@/lib/inventory";
@@ -20,11 +21,14 @@ export default async function Batches({searchParams}:{searchParams:Promise<{q?:s
   const pages=Math.max(1,Math.ceil(count/limit));
   const link=(p:number)=>"/inventory/batches?"+new URLSearchParams({q,page:String(p)});
   if(!error && page>pages) redirect(link(pages));
-  return <main className="stock-page"><Link href="/inventory" className="stock-back">← Складской учёт</Link><h1>Партии и этикетки</h1>
+  return <>
+    <WarehouseNav name={session.name} access={session.role === "admin" ? "admin" : "picking"} />
+    <main className="stock-page"><h1>Партии и печать QR</h1>
     <form className="batch-search"><label>Поиск по партии<input name="q" type="search" defaultValue={q} maxLength={120} placeholder="Номер, название, модель, цвет или размер"/></label>
     <button className="primary">Найти</button>{q && <Link href="/inventory/batches">Сбросить</Link>}</form>
     <section className="card stock-card">{error ? <p role="alert">Не удалось загрузить партии. Обновите страницу.</p> :
     rows.length ? <BatchList batches={rows}/> : <p>{q ? "По запросу ничего не найдено." : "Пока нет партий с этикетками."}</p>}</section>
     {!error && pages>1 && <nav aria-label="Страницы партий" className="stock-buttons">{page>1 && <Link href={link(page-1)}>← Назад</Link>}
-    <span>{page} из {pages}</span>{page<pages && <Link href={link(page+1)}>Дальше →</Link>}</nav>}</main>;
+    <span>{page} из {pages}</span>{page<pages && <Link href={link(page+1)}>Дальше →</Link>}</nav>}</main>
+  </>;
 }

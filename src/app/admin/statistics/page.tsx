@@ -44,7 +44,7 @@ export default async function StatisticsPage({searchParams}:{searchParams:Promis
   return <section className={styles.page}>
     <header className={styles.heading}><div><h1>Статистика товаров</h1>
       <p>Собранные заказы, отсканированные вещи и принятые возвраты.</p></div>
-      <Link href="/inventory">К сканированию →</Link></header>
+      <Link href="/inventory?mode=pick">К сканированию →</Link></header>
     <div className={styles.controls}>
       <nav aria-label="Период отчёта" className={styles.presets}>{Object.entries(presets).map(([key,title])=>
         <Link key={key} aria-current={period?.key===key ? "page" : undefined} href={"/admin/statistics?period="+key}>{title}</Link>)}</nav>
