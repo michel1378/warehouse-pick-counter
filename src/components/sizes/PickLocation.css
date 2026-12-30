@@ -1,0 +1,85 @@
+.detailed-size-picker .size-color-results { margin:0; gap:10px; min-width:0 }
+.detailed-size-picker .size-color-answer { padding:12px; min-width:0 }
+.detailed-size-picker .size-color-answer-heading { gap:8px }
+.pick-details { color:var(--muted); font-size:.88rem }
+.pick-details summary { font-weight:600; cursor:pointer; padding:6px 0 }
+.pick-size-row { width:100%; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; container-type:inline-size }
+.pick-size-row strong.size-with-label { gap:.45rem; margin:0; font-size:1.35rem }
+.pick-size-row .size-label-letters { padding-inline-start:.45rem }
+.pick-size-row .size-label-number { font-size:2.9rem }
+.pick-where {
+  min-height:46px; padding:8px 13px; font-size:15px; font-weight:700; color:white; background:#087844;
+  border:0; border-radius:10px; box-shadow:0 2px 3px #153c2520; display:inline-flex; align-items:center; gap:5px;
+}
+.pick-where:hover { background:#056337 }
+.pick-where:active { background:#054e30 }
+@container (max-width:238px) {
+  .pick-size-row strong.size-with-label { gap:5px; font-size:1.08rem }
+  .pick-size-row .size-label-letters { padding-inline-start:5px }
+  .pick-size-row .size-label-number { font-size:2.35rem }
+  .pick-where { padding:8px; font-size:14px; gap:3px }
+}
+@container (max-width:202px) {
+  .pick-where svg { display:none }
+}
+html:has(dialog.pick-map[open]) { overflow:hidden }
+dialog.pick-map {
+  --paper:#f5f8f7; --route:#067947; --edge:#dce5e1; --caption:#526760;
+  width:min(1200px,96vw); max-width:none; max-height:94vh; max-height:94dvh;
+  padding:0; margin:auto; border:0; border-radius:20px; color:#192722; background:white;
+  box-shadow:0 20px 90px #0e291e35; overscroll-behavior:contain;
+}
+.pick-map::backdrop { background:rgba(13,35,27,.56); backdrop-filter:blur(3px) }
+.pick-sheet { position:relative; padding:24px; overflow:hidden }
+.pick-timer { position:absolute; inset:0 0 auto; height:5px; background:#0aa665; transform-origin:left; animation:pick-expiry linear forwards }
+@keyframes pick-expiry { to { transform:scaleX(0) } }
+.pick-head, .pick-subhead, .pick-options { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.pick-map button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 12px; min-height:38px;
+  font-size:14px; font-weight:bold; background:white; color:#274438; border:1px solid var(--edge); border-radius:10px
+}
+.pick-map button:hover { background:var(--paper) }
+.pick-map button:focus-visible, .pick-where:focus-visible { outline:3px solid #359365; outline-offset:2px }
+.pick-map button.pick-close { width:44px; height:44px; padding:0; flex-shrink:0; border-radius:50%; background:var(--paper) }
+.pick-item { font-size:16px; font-weight:600; line-height:1.35; color:var(--caption); overflow-wrap:anywhere }
+.pick-head h2 { margin:5px 0 0; font-size:clamp(23px,3vw,34px); line-height:1.15; color:var(--route); letter-spacing:-.03em }
+.pick-head h2 span { display:inline-block; white-space:nowrap; margin-left:.15em }
+.pick-options { justify-content:flex-start; margin-top:12px; flex-wrap:wrap }
+.pick-options button[aria-pressed=true] { border-color:var(--route); color:var(--route); background:#e4f8ee }
+.pick-layout { display:grid; margin-top:18px; gap:18px; border-top:1px solid var(--edge); padding-top:14px }
+.pick-layout.has-levels { grid-template-columns:minmax(0,3.55fr) minmax(205px,1fr) }
+.pick-layout section { min-width:0; display:flex; flex-direction:column; gap:10px }
+.pick-subhead { min-height:38px }
+.pick-subhead h3 { font-size:19px; margin:0; letter-spacing:-.02em }
+.pick-subhead span { color:var(--caption); font-size:13px }
+.pick-plan, .pick-shelves { border-radius:14px; background:var(--paper); border:1px solid var(--edge); position:relative }
+.pick-plan { overflow:auto; padding:10px; aspect-ratio:2.16; max-height:58dvh; overscroll-behavior:contain }
+.pick-plan svg { display:block; width:100%; height:100% }
+.pick-plan.magnified svg { width:max(200%,780px); height:auto }
+.pick-shelves { flex:1 }
+.pick-shelves svg { position:absolute; inset:0; margin:auto; width:100%; height:96%; max-height:370px }
+@media(max-width:780px) {
+  dialog.pick-map { width:min(96vw,640px); border-radius:16px }
+  .pick-sheet { padding:18px 13px 13px }
+  .pick-item { font-size:14px }
+  .pick-head { padding:0 3px }
+  .pick-layout, .pick-layout.has-levels { grid-template-columns:100%; margin-top:13px; padding-top:10px; gap:12px }
+  .pick-layout section { gap:5px }
+  .pick-subhead { padding:0 3px; min-height:30px }
+  .pick-subhead h3 { font-size:17px }
+  .pick-subhead button { padding:0 9px; min-height:37px }
+  .pick-plan { aspect-ratio:2.12; padding:3px }
+  .pick-shelves { flex:none; height:clamp(180px,34dvh,300px) }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .pick-sheet { padding:12px }
+  .pick-layout.has-levels { grid-template-columns:minmax(0,3.55fr) minmax(138px,1fr) }
+  .pick-layout { margin-top:7px; padding-top:4px; gap:9px }
+  .pick-layout section { gap:3px }
+  .pick-shelves { height:auto; flex:1 }
+  .pick-subhead { min-height:32px }
+  .pick-head h2 { font-size:21px; margin:0 }
+  .pick-subhead span { display:none }
+  .pick-plan { max-height:calc(94dvh - 155px) }
+}
+@media(prefers-reduced-motion:reduce) { .pick-timer { animation:none } }

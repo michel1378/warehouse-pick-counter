@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { catalogMeasurementRows } from "@/lib/catalog-measurements";
+import { catalogMap } from "@/lib/pick-map";
+import { canUseInventory } from "@/lib/inventory";
 import { getSession } from "@/lib/session";
 import { createAdminClient, logSupabaseError } from "@/lib/supabase";
 import { sizeProductSchema } from "@/lib/sizes-validation";
@@ -36,7 +38,7 @@ export async function GET() {
     }
     if (!data || data.length < 200) break;
   }
-  return json({ products });
+  return json({ products, pickMap: canUseInventory(session) ? catalogMap(products) : undefined });
 }
 export async function POST(request: Request) {
   const session = await getSession();

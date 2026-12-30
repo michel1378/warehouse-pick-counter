@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PickMap } from "@/lib/pick-map";
 import dynamic from "next/dynamic";
 import type { CatalogSizeProduct as SizeProduct } from "@/lib/catalog-visibility";
 import { SizePicker } from "./SizePicker";
@@ -12,6 +13,7 @@ const DetailedSizePicker = dynamic(() => import("./DetailedSizePicker").then(mod
 
 export function SizeCatalog({ admin = false, detailed = false }: { admin?: boolean; detailed?: boolean }) {
   const [products, setProducts] = useState<SizeProduct[]>([]);
+  const [pickMap, setPickMap] = useState<PickMap>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -27,7 +29,7 @@ export function SizeCatalog({ admin = false, detailed = false }: { admin?: boole
       const data = await response.json();
       if (request !== generation.current) return;
       if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить каталог.");
-      setProducts(data.products); setError("");
+      setProducts(data.products); setPickMap(data.pickMap); setError("");
     } catch (e) { if (request === generation.current) setError(e instanceof Error ? e.message : "Не удалось загрузить каталог. Проверьте интернет."); }
     finally { if (request === generation.current) setLoading(false); }
   }, []);
@@ -89,7 +91,7 @@ export function SizeCatalog({ admin = false, detailed = false }: { admin?: boole
         <span className="size-card-caption"><strong>{p.name}</strong>{!p.active && <span className="badge">Скрыта от сотрудников</span>}<span className="size-card-action">{open === p.id ? "Свернуть ↑" : "Подобрать размер ↓"}</span></span>
       </button>
       {open === p.id && ((p.examples.length || p.fittings?.length) && p.sizes.length && p.photo_count > 0 ? detailed
-        ? <DetailedSizePicker key={`${p.id}-${p.revision}`} product={p} />
+        ? <DetailedSizePicker pickMap={pickMap} key={`${p.id}-${p.revision}`} product={p} />
         : <SizePicker key={`${p.id}-${p.revision}`} product={p} />
         : <p className="size-hint">Подбор пока недоступен. Заполните размеры, фотографии и примеры подбора.</p>)}
       {admin && <SizeConflicts product={p} />}

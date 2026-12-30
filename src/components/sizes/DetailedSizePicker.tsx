@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { isPantsProduct, recommendAllColors } from "@/lib/detailed-sizes";
 import type { DetailedFit, DetailedSizeProduct, GarmentMeasures, MeasureRow } from "@/lib/detailed-size-types";
+import type { PickMap } from "@/lib/pick-map";
+import { PickLocation } from "./PickLocation";
 import { RecommendedSize } from "./RecommendedSize";
 
 const fits: { id: DetailedFit; label: string }[] = [
@@ -35,7 +37,7 @@ function garmentSummary(row: MeasureRow | undefined) {
   return <p className="size-hint">Замеры в см · {parts.join(" · ")}</p>;
 }
 
-export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }) {
+export function DetailedSizePicker({ product, pickMap }: { product: DetailedSizeProduct; pickMap?: PickMap }) {
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [fit, setFit] = useState<DetailedFit>("regular");
@@ -55,11 +57,6 @@ export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }
       <label>Рост, см<input type="number" inputMode="decimal" min="100" max="230" step="0.5" value={height} onChange={e => setHeight(e.target.value)} /></label>
       <label>Вес, кг<input type="number" inputMode="decimal" min="25" max="250" step="0.5" value={weight} onChange={e => setWeight(e.target.value)} /></label>
     </div>
-    <p className="size-hint">{pants ? "Замерьте удобные брюки: пояс без растяжения и длину по боковому шву." : "Замерьте удобную вещь в разложенном виде: ширину от подмышки до подмышки и длину от плеча до низа."}</p>
-    <div className="size-measurements">{fields.map(key => <label key={key}>{labels[key]}<input
-      type="number" inputMode="decimal" min="1" max="160" step="0.5" title={measureTitles[key]} value={measures[key] ?? ""}
-      onChange={e => setMeasures(old => ({ ...old, [key]: e.target.value }))}
-    /></label>)}</div>
     <fieldset className="size-fit" aria-label="Посадка">{fits.map(f => <label key={f.id} className={fit === f.id ? "selected" : ""}>
       <input type="radio" name={`detailed-fit-${product.id}`} checked={fit === f.id} onChange={() => setFit(f.id)} />{f.label}
     </label>)}</fieldset>
@@ -67,14 +64,29 @@ export function DetailedSizePicker({ product }: { product: DetailedSizeProduct }
       {results?.map(result => <section key={result.colorId} className={`size-color-answer ${result.requiresCheck ? "needs-check" : ""}`}>
         <div className="size-color-answer-heading">
           <h3>{result.colorName}</h3>
-          {result.size ? <RecommendedSize size={result.size} /> :
+          {result.size ? <div className="pick-size-row">
+            <RecommendedSize size={result.size} />
+            {pickMap && <PickLocation key={JSON.stringify([height, weight, fit, measures, result.size])}
+              map={pickMap} product={product} colorId={result.colorId} color={result.colorName} size={result.size} />}
+          </div> :
             <strong>{result.basis === "incompatible" ? "Нет размера" : "Проверить мерки"}</strong>}
         </div>
-        <p>{result.message}</p>
-        {garmentSummary(product.catalogRows?.find(row => row.tag === result.size))}
+        {(!result.size || (result.requiresCheck && !result.checks.length)) && <p>{result.message}</p>}
         {!!result.checks.length && <ul>{result.checks.map(check => <li key={check}>{check}</li>)}</ul>}
       </section>)}
     </div>
+    <details className="pick-details">
+      <summary>Замеры и детали подбора{Object.values(measures).some(Boolean) ? " •" : ""}</summary>
+      <p className="size-hint">{pants ? "Замерьте удобные брюки: пояс без растяжения и длину по боковому шву." : "Замерьте удобную вещь в разложенном виде: ширину от подмышки до подмышки и длину от плеча до низа."}</p>
+      <div className="size-measurements">{fields.map(key => <label key={key}>{labels[key]}<input
+        type="number" inputMode="decimal" min="1" max="160" step="0.5" title={measureTitles[key]} value={measures[key] ?? ""}
+        onChange={e => setMeasures(old => ({ ...old, [key]: e.target.value }))}
+      /></label>)}</div>
+      {results?.map(result => result.size && <div key={result.colorId}>
+        <p className="size-hint"><b>{result.colorName} · {result.size}</b> {result.message}</p>
+        {garmentSummary(product.catalogRows?.find(row => row.tag === result.size))}
+      </div>)}
+    </details>
     {(height || weight || Object.values(measures).some(Boolean) || fit !== "regular") &&
       <button type="button" className="secondary" onClick={reset}>Новый клиент</button>}
   </div>;
