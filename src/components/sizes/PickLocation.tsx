@@ -74,7 +74,9 @@ function MapDialog({ map, product, colorId, color, size, dismiss }: Props & { di
       </div>
       {addresses.length > 1 && <div className="pick-options">
         {addresses.map((a, i) => <button key={a.color + a.rack} type="button" aria-pressed={a === active}
-          onClick={() => setSelected(i)}>{colorId === "all" ? a.color + " · " : ""}{a.rack}</button>)}
+          onClick={() => setSelected(i)}>{colorId === "all" ? a.color + " · " : ""}{a.rack}
+          {addresses.some(other => other !== a && other.rack === a.rack) && a.levels.length > 0
+            ? " · " + (a.levels.length > 1 ? "полки " : "полка ") + a.levels.join(" и ") : ""}</button>)}
       </div>}
       <div className={"pick-layout" + (levels.length ? " has-levels" : "")}>
         <section>
@@ -101,6 +103,9 @@ function MapDialog({ map, product, colorId, color, size, dismiss }: Props & { di
 export function PickLocation(props: Props) {
   const [open, setOpen] = useState(false);
   const dismiss = useCallback(() => setOpen(false), []);
+  if (props.colorId !== "all" && props.map.pending?.[props.product.id]?.some(c => tone(c) === tone(props.color))) {
+    return <span className="size-hint">Ещё не поступил</span>;
+  }
   return <>
     <button type="button" className="pick-where" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
